@@ -48,3 +48,34 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 - **Evidencias recomendadas para la memoria DAW:**
   - Captura de `http://localhost:5173/` en modo **D&D 5e oscuro** y en modo **L5R claro** mostrando el indicador verde **Cliente conectado**.
   - Captura de la estructura de carpetas en el editor y del historial de ramas/commits en GitHub.
+
+
+---
+
+### 3. Fase 1 — Base de Datos Inicial, Autenticación, RLS y Perfil de Usuario
+- **Módulos DAW relacionados:** DWES / Bases de Datos, DWEC y DIW.
+- **Decisiones técnicas tomadas:**
+  - **Migración SQL idempotente (`supabase/migrations/01_fase1_auth_campanas.sql`):** Creación de las tablas `public.perfiles`, `public.campanas` y `public.participantes_campana`, junto con el *trigger* `on_auth_user_created` (`handle_new_user()`) con manejo de colisiones `unique_violation` en `nombre_usuario`.
+  - **Seguridad RLS sin recursión:** Definición de funciones auxiliares `SECURITY DEFINER` (`es_miembro_campana`, `es_master_campana`, `comparte_campana_con`) con `SET search_path = public` para evitar la recursión infinita de PostgreSQL en políticas sobre `participantes_campana`.
+  - **Storage seguro:** Creación de los *buckets* `avatares` (público en lectura, escritura restringida a la carpeta `{auth.uid()}/*`, límite 2 MB) y `manuales-pdf` (estrictamente privado por usuario, límite 50 MB).
+  - **Desacoplamiento en `AuthContext`:** La consulta a `public.perfiles` se ejecuta en un `useEffect` independiente de `onAuthStateChange` para evitar bloqueos internos del cliente de Supabase Auth v2.
+  - **Experiencia en español de España:** Traducción centralizada de errores de Supabase Auth en `src/lib/authErrors.js` y navegación móvil con barra inferior fija en `AppShell`.
+- **Archivos creados y modificados:**
+  - Base de datos: `supabase/migrations/01_fase1_auth_campanas.sql`.
+  - Estado y utilidades: `src/context/AuthContext.jsx`, `src/lib/authErrors.js`.
+  - Componentes de enrutamiento y layout: `src/components/ui/ProtectedRoute.jsx`, `src/components/ui/PublicOnlyRoute.jsx`, `src/components/ui/AuthLayout.jsx`, `src/components/ui/AppShell.jsx`.
+  - Páginas: `src/pages/LoginPage.jsx`, `src/pages/RegisterPage.jsx`, `src/pages/ForgotPasswordPage.jsx`, `src/pages/UpdatePasswordPage.jsx`, `src/pages/DashboardPage.jsx`, `src/pages/ProfilePage.jsx` y `src/App.jsx`.
+- **Incidencias encontradas y resueltas:**
+  - *Pantalla en blanco tras cambio de rama con Vite encendido:* Al hacer `git checkout main` en Fase 0 mientras el servidor de desarrollo seguía activo, Vite recargó momentáneamente sin `vite.config.js` ni `@vitejs/plugin-react`, compilando JSX a `React.createElement` sin `React` en ámbito y creando una caché `.vite/` en raíz. Solución: reiniciar el servidor de Vite en limpio, eliminar `.vite/` y añadir `.vite` a `.gitignore`.
+  - *Error `permission denied for table perfiles` al actualizar el perfil:* En PostgreSQL, además de las políticas RLS, el rol `authenticated` requería permisos explícitos `GRANT` sobre el esquema `public`, las tablas y las funciones auxiliares. Solución: añadir bloque `GRANT` y respaldo seguro (*backfill*) de perfiles en `01_fase1_auth_campanas.sql`.
+  - *Pruebas sin límite de correos en desarrollo:* Se optó por desactivar temporalmente "Confirm email" en Supabase durante el desarrollo local para agilizar pruebas (se reactivará para pruebas finales de verificación de correo y despliegue).
+- **Verificación (Checklist Fase 1):**
+  - [x] Tablas `perfiles`, `campanas`, `participantes_campana`, trigger `handle_new_user`, RLS y *buckets* (`avatares`, `manuales-pdf`) ejecutados en Supabase.
+  - [x] Redirección automática a `/login` al intentar acceder sin sesión a `/dashboard`.
+  - [x] Registro de usuario, creación automática de fila en `public.perfiles` y acceso a `/dashboard`.
+  - [x] Edición completa de perfil (`nombre_mostrar`, `biografia`, `tema_interfaz`, `sistema_favorito`, preferencias y subida de avatar a Storage) verificada en vivo.
+  - [x] Flujos de recuperación (`/recuperar-password` → `/actualizar-password`) implementados y compilados sin errores (`vite build`).
+- **Commit asociado:** `feat(fase-1): esquema SQL inicial, RLS, autenticacion completa y perfil con avatar` (rama `develop` y sincronizado en `main`).
+- **Evidencias recomendadas para la memoria DAW:**
+  - Captura del **Schema Visualizer** de Supabase mostrando `perfiles`, `campanas` y `participantes_campana`.
+  - Captura de las políticas RLS activas en Supabase y de la pantalla `/perfil` tras guardar cambios y avatar.
