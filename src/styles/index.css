@@ -1,0 +1,103 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+ * SISTEMA DE TEMAS CAMALEÓNICOS — ROLLEMASTER DAW
+ * Controlado mediante <html data-system="dnd5e|l5r" class="dark|light">
+ * ============================================================================ */
+
+:root,
+[data-system='dnd5e'] {
+  --font-display: 'Cinzel';
+  --font-sans: 'Inter';
+
+  /* D&D 5e — Modo Claro (Pergamino cálido, dorado envejecido y carmesí) */
+  --color-bg: 250 246 240;
+  --color-surface: 255 255 255;
+  --color-surface-elevated: 243 236 225;
+  --color-border: 223 212 195;
+  --color-ink: 38 30 23;
+  --color-ink-muted: 107 91 75;
+  --color-accent: 180 83 9;
+  --color-accent-hover: 217 119 6;
+  --color-accent-contrast: 250 246 240;
+  --color-secondary: 153 27 27;
+  --color-danger: 185 28 28;
+  --color-success: 21 128 61;
+  --shadow-card: 0 8px 24px -10px rgb(38 30 23 / 0.14);
+}
+
+.dark[data-system='dnd5e'],
+.dark [data-system='dnd5e'] {
+  /* D&D 5e — Modo Oscuro (Piedra oscura, dorado envejecido y carmesí) */
+  --color-bg: 24 24 27;
+  --color-surface: 39 39 42;
+  --color-surface-elevated: 48 48 54;
+  --color-border: 63 63 70;
+  --color-ink: 244 241 234;
+  --color-ink-muted: 161 161 170;
+  --color-accent: 217 119 6;
+  --color-accent-hover: 245 158 11;
+  --color-accent-contrast: 24 24 27;
+  --color-secondary: 153 27 27;
+  --color-danger: 220 38 38;
+  --color-success: 22 163 74;
+  --shadow-card: 0 12px 28px -12px rgb(0 0 0 / 0.55);
+}
+
+[data-system='l5r'] {
+  --font-display: 'Cormorant Garamond';
+  --font-sans: 'Plus Jakarta Sans';
+
+  /* L5R — Modo Claro (Papel washi, rojo bermellón y verde jade) */
+  --color-bg: 247 244 235;
+  --color-surface: 255 253 249;
+  --color-surface-elevated: 239 234 224;
+  --color-border: 220 213 199;
+  --color-ink: 28 25 23;
+  --color-ink-muted: 87 83 78;
+  --color-accent: 185 28 28;
+  --color-accent-hover: 220 38 38;
+  --color-accent-contrast: 255 253 249;
+  --color-secondary: 4 120 87;
+  --color-danger: 185 28 28;
+  --color-success: 4 120 87;
+  --shadow-card: 0 8px 24px -10px rgb(28 25 23 / 0.14);
+}
+
+.dark[data-system='l5r'],
+.dark [data-system='l5r'] {
+  /* L5R — Modo Oscuro (Laca negra/carbón, rojo bermellón y verde jade) */
+  --color-bg: 18 19 22;
+  --color-surface: 27 29 34;
+  --color-surface-elevated: 36 39 47;
+  --color-border: 50 54 66;
+  --color-ink: 245 243 238;
+  --color-ink-muted: 156 163 175;
+  --color-accent: 220 38 38;
+  --color-accent-hover: 239 68 68;
+  --color-accent-contrast: 255 255 255;
+  --color-secondary: 5 150 105;
+  --color-danger: 239 68 68;
+  --color-success: 5 150 105;
+  --shadow-card: 0 12px 28px -12px rgb(0 0 0 / 0.6);
+}
+
+@layer base {
+  html {
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: rgb(var(--color-bg));
+    color: rgb(var(--color-ink));
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), Georgia, serif;
+  }
+}
