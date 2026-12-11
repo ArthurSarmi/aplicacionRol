@@ -4,23 +4,6 @@ import { traducirErrorAuth } from '../lib/authErrors';
 
 const AuthContext = createContext(null);
 
-function aplicarPreferenciasVisuales(sistema, tema) {
-  const root = document.documentElement;
-  const sistemaValido = sistema === 'l5r' ? 'l5r' : 'dnd5e';
-  const esOscuro = tema !== 'claro';
-
-  root.setAttribute('data-system', sistemaValido);
-  root.classList.toggle('dark', esOscuro);
-  root.classList.toggle('light', !esOscuro);
-
-  try {
-    localStorage.setItem('rollemaster_sistema', sistemaValido);
-    localStorage.setItem('rollemaster_tema', esOscuro ? 'oscuro' : 'claro');
-  } catch {
-    // Ignora errores de almacenamiento en modo privado estricto
-  }
-}
-
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [perfil, setPerfil] = useState(null);
@@ -49,23 +32,9 @@ export function AuthProvider({ children }) {
       }
 
       setPerfil(data);
-      if (data) {
-        aplicarPreferenciasVisuales(data.sistema_favorito, data.tema_interfaz);
-      }
       return data;
     } finally {
       setCargandoPerfil(false);
-    }
-  }, []);
-
-  // Aplicar preferencias locales guardadas al arrancar
-  useEffect(() => {
-    try {
-      const sistemaGuardado = localStorage.getItem('rollemaster_sistema') || 'dnd5e';
-      const temaGuardado = localStorage.getItem('rollemaster_tema') || 'oscuro';
-      aplicarPreferenciasVisuales(sistemaGuardado, temaGuardado);
-    } catch {
-      aplicarPreferenciasVisuales('dnd5e', 'oscuro');
     }
   }, []);
 
@@ -238,7 +207,6 @@ export function AuthProvider({ children }) {
     }
 
     setPerfil(data);
-    aplicarPreferenciasVisuales(data.sistema_favorito, data.tema_interfaz);
     return { ok: true, data };
   };
 

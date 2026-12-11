@@ -79,3 +79,33 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 - **Evidencias recomendadas para la memoria DAW:**
   - Captura del **Schema Visualizer** de Supabase mostrando `perfiles`, `campanas` y `participantes_campana`.
   - Captura de las políticas RLS activas en Supabase y de la pantalla `/perfil` tras guardar cambios y avatar.
+
+
+---
+
+### 4. Fase 2 — Sistema de Diseño Camaleónico, Campañas, Roles Dinámicos y Demos
+- **Módulos DAW relacionados:** DWEC, DIW y DWES / Bases de Datos.
+- **Decisiones técnicas tomadas:**
+  - **Contexto camaleónico centralizado (`ThemeContext`):** Unifica el sistema visual activo (`data-system="dnd5e|l5r"`), el modo claro/oscuro y el conmutador global `modoEnPartida` (`preparacion` vs. `en_partida`). En el Dashboard respeta el `sistema_favorito` del perfil, y al entrar en una campaña fuerza automáticamente el tema del `sistema_juego` de dicha campaña.
+  - **Roles contextuales y seguridad de invitaciones (`02_fase2_campanas_demo.sql`):**
+    - Trigger `on_campaign_created` (`handle_new_campaign`) que asigna automáticamente el rol `master` al creador de la campaña en `participantes_campana`.
+    - Función RPC `unirse_campana_por_codigo(p_codigo TEXT)` con `SECURITY DEFINER` para permitir unirse como `jugador` mediante código de invitación sin exponer campañas privadas por `SELECT` directo.
+    - Carga idempotente de las 2 campañas de demostración públicas (`DEMO-DND5` y `DEMO-L5R5`).
+  - **Simulador de rol en Demos:** Dentro de las campañas `es_demo = true`, el usuario puede alternar en vivo entre **Vista Jugador** y **Vista Máster** para explorar ambos roles sin cambiar de cuenta.
+  - **Gestión completa de campañas:** Creación con código legible en mesa (`generarCodigoInvitacion`), copia en 1 clic, regeneración de código, edición de título/sinopsis y eliminación/abandono con modal de confirmación (ocultando controles administrativos al activar **Modo En Partida**).
+- **Archivos creados y modificados:**
+  - Base de datos: `supabase/migrations/02_fase2_campanas_demo.sql`.
+  - Contextos y utilidades: `src/context/ThemeContext.jsx`, `src/context/CampaignContext.jsx`, `src/lib/campaignUtils.js` (y limpieza de escritura directa al DOM en `src/context/AuthContext.jsx`).
+  - Componentes: `src/components/ui/Modal.jsx`, `src/components/ui/AppShell.jsx`, `src/components/ui/AuthLayout.jsx`, `src/components/campaigns/CampaignCard.jsx`, `src/components/campaigns/CreateCampaignModal.jsx`, `src/components/campaigns/JoinCampaignModal.jsx`, `src/components/campaigns/EditCampaignModal.jsx`.
+  - Páginas y rutas: `src/pages/DashboardPage.jsx`, `src/pages/CampaignPage.jsx` (`/campana/:id`) y `src/App.jsx`.
+- **Incidencias encontradas y resueltas:**
+  - *Campañas demo no visibles hasta recargar:* Si el usuario ejecutaba la migración SQL mientras el Dashboard ya estaba montado, el listado permanecía vacío hasta refrescar la pestaña. Se añadió un botón **Comprobar ahora** en el bloque de demostración para reconsultar `campanas` al instante.
+- **Verificación (Checklist Fase 2):**
+  - [x] Al entrar en la Demo de D&D 5e y luego en la Demo de L5R, toda la paleta de colores y tipografías cambian automáticamente (incluyendo el widget interactivo de los 5 Anillos en L5R).
+  - [x] Roles dinámicos verificados: el creador recibe rol `master` en su campaña, puede copiar/regenerar código y editar/eliminar; los invitados por código entran con rol `jugador`; y en Demos se puede alternar entre ambas vistas.
+  - [x] El conmutador global **Preparación / En Partida** oculta los controles de edición/configuración al activar el modo mesa.
+  - [x] Compilación limpia (`vite build`) sin errores ni advertencias de consola.
+- **Commit asociado:** `feat(fase-2): sistema camaleonico, campañas con roles dinamicos, invitaciones RPC y demos` (rama `develop` y sincronizado en `main`).
+- **Evidencias recomendadas para la memoria DAW:**
+  - Capturas comparativas entrando en la **Demo D&D 5e** (dorado/carmesí/Cinzel) vs. **Demo L5R** (bermellón/jade/Cormorant + 5 Anillos).
+  - Captura del conmutador **Preparación vs. En Partida** y del modal de creación/invitación por código.
