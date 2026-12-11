@@ -25,3 +25,4 @@ Actúa como un desarrollador Full-Stack Senior especializado en React, Tailwind 
 ## 5. Flujo de Trabajo en Antigravity
 * Antes de acometer una fase compleja de `docs/PLAN_FASES_DESARROLLO.md`, genera un breve plan de archivos a crear/modificar.
 * Tras implementar una funcionalidad, verifica que no existan errores de compilación ni advertencias de consola y comprueba su visualización tanto en vista escritorio como en vista móvil.
+* **Diario de desarrollo obligatorio:** Al cerrar cada fase (o hito relevante) y antes de hacer *commit + push*, actualiza siempre `docs/DIARIO_DESARROLLO.md` documentando decisiones técnicas, archivos creados/modificados, incidencias resueltas, checklist de verificación y *commit* asociado.

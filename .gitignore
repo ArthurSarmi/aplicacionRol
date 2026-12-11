@@ -4,9 +4,10 @@ node_modules
 .pnp.*
 .yarn/*
 
-# Build output
+# Build output & Vite cache
 dist
 dist-ssr
+.vite
 *.local
 
 # Environment variables (nunca subir claves a GitHub)
