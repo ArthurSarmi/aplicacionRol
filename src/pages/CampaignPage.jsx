@@ -27,6 +27,7 @@ import Modal from '../components/ui/Modal';
 import EditCampaignModal from '../components/campaigns/EditCampaignModal';
 import { useCampaign } from '../context/CampaignContext';
 import { useTheme } from '../context/ThemeContext';
+import { useManuals } from '../context/ManualsContext';
 import { obtenerInfoSistema } from '../lib/campaignUtils';
 
 const ANILLOS_L5R = [
@@ -52,6 +53,20 @@ export default function CampaignPage() {
     abandonarCampana,
   } = useCampaign();
   const { esModoEnPartida } = useTheme();
+  const {
+    entradas,
+    vinculosHomebrew,
+    setEntradaActiva,
+    setPaletaAbierta,
+  } = useManuals();
+
+  const homebrewCampana = campanaActiva
+    ? entradas.filter((e) =>
+        vinculosHomebrew.some(
+          (v) => v.campana_id === campanaActiva.id && v.entrada_id === e.id
+        )
+      )
+    : [];
 
   const [errorCarga, setErrorCarga] = useState('');
   const [rolDemoSimulado, setRolDemoSimulado] = useState('jugador');
@@ -471,10 +486,57 @@ export default function CampaignPage() {
                       Manuales y Grimorio
                     </div>
                     <p className="mt-1 text-xs text-ink-muted">
-                      Consulta reglas con <kbd className="rounded border border-border px-1 text-[10px]">Ctrl + K</kbd>,
-                      favoritos y marcadores de PDF (Fase 3).
+                      Consulta reglas al instante con{' '}
+                      <button
+                        type="button"
+                        onClick={() => setPaletaAbierta(true)}
+                        className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent hover:border-accent"
+                      >
+                        Ctrl + K
+                      </button>{' '}
+                      o abre la{' '}
+                      <Link to="/manuales" className="font-semibold text-accent hover:underline">
+                        Biblioteca
+                      </Link>
+                      .
                     </p>
                   </div>
+                </div>
+              </section>
+            )}
+
+            {homebrewCampana.length > 0 && (
+              <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-secondary">
+                    <Sparkles className="h-4 w-4" />
+                    <h2 className="text-base font-bold text-ink">
+                      Reglas Homebrew activas en esta campaña ({homebrewCampana.length})
+                    </h2>
+                  </div>
+                  <Link
+                    to="/manuales"
+                    className="text-xs font-semibold text-accent hover:underline"
+                  >
+                    Gestionar
+                  </Link>
+                </div>
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                  {homebrewCampana.map((hb) => (
+                    <button
+                      key={hb.id}
+                      type="button"
+                      onClick={() => setEntradaActiva(hb)}
+                      className="rounded-xl border border-border bg-surface-elevated p-3 text-left transition-colors hover:border-accent"
+                    >
+                      <p className="text-sm font-semibold text-ink">{hb.titulo}</p>
+                      {hb.resumen && (
+                        <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">
+                          {hb.resumen}
+                        </p>
+                      )}
+                    </button>
+                  ))}
                 </div>
               </section>
             )}

@@ -109,3 +109,30 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 - **Evidencias recomendadas para la memoria DAW:**
   - Capturas comparativas entrando en la **Demo D&D 5e** (dorado/carmesí/Cinzel) vs. **Demo L5R** (bermellón/jade/Cormorant + 5 Anillos).
   - Captura del conmutador **Preparación vs. En Partida** y del modal de creación/invitación por código.
+
+
+---
+
+### 5. Fase 3 — Repositorio de Manuales, Buscador Global (`Ctrl + K`), Homebrew, PDFs Privados y Favoritos
+- **Módulos DAW relacionados:** DWEC, DWES / Bases de Datos y DIW.
+- **Decisiones técnicas tomadas:**
+  - **Esquema documental y seguridad (`03_fase3_manuales_homebrew_pdfs.sql`):** Creación de `manuales_entradas`, `campana_homebrew`, `manuales_pdf`, `favoritos_colecciones` y `favoritos_items` con RLS estricto y permisos `GRANT` explícitos. Las reglas Homebrew (`es_oficial = false`) solo son visibles para su creador y para los miembros de las campañas vinculadas en `campana_homebrew`.
+  - **Catálogo oficial ampliado:** 27 entradas estructuradas de D&D 5e (clases, razas, conjuros, equipo y reglas) y L5R (clanes, escuelas, técnicas, equipo y reglas) cargadas de forma idempotente, listas para alimentar también el asistente de personajes de la Fase 4.
+  - **Renderizador Markdown sin dependencias (`SimpleMarkdown.jsx`):** Interpreta encabezados, listas, negritas, cursivas y código en línea sin usar `dangerouslySetInnerHTML`, normalizando tanto saltos `\n` literales de SQL como saltos reales.
+  - **Paleta de Comandos Global (`Ctrl + K`):** Implementada en `CommandPalette.jsx` con búsqueda instantánea priorizando el sistema activo, filtro por reglamento, acceso directo a marcadores de PDF y comando rápido `/tirar` (`evaluarTiradaRapida`) con detección de críticos y pifias.
+  - **Visor PDF seguro (`react-pdf` + URLs firmadas):** `PdfViewerModal.jsx` configura el *worker* de `pdfjs-dist/build/pdf.worker.min.mjs` compatible con Vite 6, genera URLs firmadas temporales (`createSignedUrl`) desde el *bucket* privado `manuales-pdf`, guarda automáticamente `total_paginas` y permite crear marcadores directos a la página actual dentro de cualquier colección de Favoritos.
+  - **Colecciones iniciales automáticas:** Al entrar por primera vez, `ManualsContext` inicializa *Grimorio de Reglas* y *Pantalla del Máster*, con soporte de anclaje rápido (`anclado_rapido`) para consulta en mesa.
+- **Archivos creados y modificados:**
+  - Base de datos: `supabase/migrations/03_fase3_manuales_homebrew_pdfs.sql`.
+  - Contexto y utilidades: `src/context/ManualsContext.jsx`, `src/lib/manualsUtils.js`, `src/components/ui/SimpleMarkdown.jsx`.
+  - Componentes de manuales y visor: `src/components/manuals/CommandPalette.jsx`, `src/components/manuals/RuleDetailModal.jsx`, `src/components/manuals/HomebrewFormModal.jsx`, `src/components/manuals/HomebrewCampaignsModal.jsx`, `src/components/manuals/UploadPdfModal.jsx`, `src/components/manuals/PdfViewerModal.jsx`.
+  - Páginas y navegación: `src/pages/ManualsPage.jsx`, `src/pages/FavoritesPage.jsx`, `src/components/ui/AppShell.jsx`, `src/pages/CampaignPage.jsx` y `src/App.jsx`.
+- **Verificación (Checklist Fase 3):**
+  - [x] `Ctrl + K` abre el buscador desde cualquier vista, encuentra entradas de D&D 5e / L5R y ejecuta `/tirar 1d20+5` correctamente.
+  - [x] Un Máster puede crear reglas/objetos Homebrew, editarlos e importarlos en varias campañas propias, visualizándose dentro de la campaña.
+  - [x] Subida de PDF privado al *bucket* `manuales-pdf`, lectura integrada en navegador con `react-pdf` y guardado de marcador de página en Favoritos con salto directo a esa página.
+  - [x] Compilación limpia (`vite build`) con *worker* PDF empaquetado sin errores.
+- **Commit asociado:** `feat(fase-3): repositorio de manuales, buscador Ctrl+K, homebrew DM, visor PDF y favoritos` (rama `develop` y sincronizado en `main`).
+- **Evidencias recomendadas para la memoria DAW:**
+  - Captura de la paleta `Ctrl + K` buscando reglas y ejecutando `/tirar 1d20+5`.
+  - Captura del visor `react-pdf` abierto en una página marcada y de la vista `/favoritos` con accesos anclados.

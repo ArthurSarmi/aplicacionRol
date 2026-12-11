@@ -1,10 +1,13 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
+  Bookmark,
+  BookOpen,
   Compass,
   Dices,
   Flame,
   LogOut,
   Moon,
+  Search,
   Sun,
   Swords,
   User,
@@ -12,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useManuals } from '../../context/ManualsContext';
 import { obtenerInfoSistema } from '../../lib/campaignUtils';
 
 export default function AppShell({ children }) {
@@ -24,6 +28,7 @@ export default function AppShell({ children }) {
     setModoEnPartida,
     alternarModoEnPartida,
   } = useTheme();
+  const { setPaletaAbierta } = useManuals();
   const navigate = useNavigate();
 
   const infoSistema = obtenerInfoSistema(sistemaActivo);
@@ -39,7 +44,7 @@ export default function AppShell({ children }) {
   };
 
   const claseEnlace = ({ isActive }) =>
-    `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+    `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive
         ? 'bg-accent text-accent-contrast'
         : 'text-ink-muted hover:bg-surface-elevated hover:text-ink'
@@ -54,7 +59,7 @@ export default function AppShell({ children }) {
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:py-3">
           {/* Marca y navegación escritorio */}
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4">
             <NavLink to="/dashboard" className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-contrast shadow-card">
                 {sistemaActivo === 'dnd5e' ? (
@@ -82,17 +87,33 @@ export default function AppShell({ children }) {
                 <Compass className="h-4 w-4" />
                 Campañas
               </NavLink>
-              {!esModoEnPartida && (
-                <NavLink to="/perfil" className={claseEnlace}>
-                  <User className="h-4 w-4" />
-                  Mi perfil
-                </NavLink>
-              )}
+              <NavLink to="/manuales" className={claseEnlace}>
+                <BookOpen className="h-4 w-4" />
+                Manuales
+              </NavLink>
+              <NavLink to="/favoritos" className={claseEnlace}>
+                <Bookmark className="h-4 w-4" />
+                Favoritos
+              </NavLink>
             </nav>
           </div>
 
-          {/* Controles globales: Modo Preparación/En Partida, Luz y Usuario */}
-          <div className="flex items-center gap-2">
+          {/* Controles globales: Ctrl+K, Modo Preparación/En Partida, Luz y Usuario */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Botón Paleta Global Ctrl+K */}
+            <button
+              type="button"
+              onClick={() => setPaletaAbierta(true)}
+              aria-label="Abrir buscador global Ctrl+K"
+              className="inline-flex h-9 items-center gap-2 rounded-xl border border-border bg-surface-elevated px-2.5 text-xs font-medium text-ink-muted transition-colors hover:border-accent hover:text-ink"
+            >
+              <Search className="h-4 w-4 text-accent" />
+              <span className="hidden lg:inline">Buscar</span>
+              <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 text-[10px] font-semibold lg:inline">
+                Ctrl+K
+              </kbd>
+            </button>
+
             {/* Conmutador global Preparación vs En Partida */}
             <div
               className="hidden items-center rounded-xl border border-border bg-surface-elevated p-0.5 sm:inline-flex"
@@ -102,26 +123,26 @@ export default function AppShell({ children }) {
               <button
                 type="button"
                 onClick={() => setModoEnPartida('preparacion')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                   !esModoEnPartida
                     ? 'bg-surface text-ink shadow-sm'
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 <Wrench className="h-3.5 w-3.5" />
-                Preparación
+                <span className="hidden xl:inline">Preparación</span>
               </button>
               <button
                 type="button"
                 onClick={() => setModoEnPartida('en_partida')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                   esModoEnPartida
                     ? 'bg-accent text-accent-contrast shadow-sm'
                     : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 <Dices className="h-3.5 w-3.5" />
-                En Partida
+                <span className="hidden xl:inline">En Partida</span>
               </button>
             </div>
 
@@ -137,7 +158,8 @@ export default function AppShell({ children }) {
 
             <NavLink
               to="/perfil"
-              className="flex items-center gap-2 rounded-full border border-border bg-surface-elevated py-1 pl-1 pr-2.5 transition-colors hover:border-accent sm:pr-3"
+              title={`Mi perfil (${nombreVisible})`}
+              className="flex items-center gap-2 rounded-full border border-border bg-surface-elevated p-1 transition-colors hover:border-accent lg:pr-3"
             >
               {perfil?.avatar_url ? (
                 <img
@@ -150,7 +172,7 @@ export default function AppShell({ children }) {
                   {nombreVisible.charAt(0).toUpperCase()}
                 </div>
               )}
-              <span className="hidden max-w-[130px] truncate text-xs font-semibold lg:inline">
+              <span className="hidden max-w-[110px] truncate text-xs font-semibold lg:inline">
                 {nombreVisible}
               </span>
             </NavLink>
@@ -163,7 +185,6 @@ export default function AppShell({ children }) {
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-2.5 text-xs font-medium text-ink-muted transition-colors hover:border-danger hover:text-danger"
             >
               <LogOut className="h-4 w-4" />
-              <span className="hidden xl:inline">Salir</span>
             </button>
           </div>
         </div>
@@ -173,12 +194,12 @@ export default function AppShell({ children }) {
         {children}
       </main>
 
-      {/* Barra de navegación inferior fija para móvil (Mobile-First) */}
+      {/* Barra de navegación inferior fija para móvil (4 pestañas principales + modo) */}
       <nav
         aria-label="Navegación móvil"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 backdrop-blur md:hidden"
       >
-        <div className="grid grid-cols-3">
+        <div className="grid grid-cols-4">
           <NavLink
             to="/dashboard"
             className={({ isActive }) =>
@@ -191,6 +212,30 @@ export default function AppShell({ children }) {
             Campañas
           </NavLink>
 
+          <NavLink
+            to="/manuales"
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${
+                isActive ? 'text-accent' : 'text-ink-muted'
+              }`
+            }
+          >
+            <BookOpen className="h-5 w-5" />
+            Manuales
+          </NavLink>
+
+          <NavLink
+            to="/favoritos"
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${
+                isActive ? 'text-accent' : 'text-ink-muted'
+              }`
+            }
+          >
+            <Bookmark className="h-5 w-5" />
+            Favoritos
+          </NavLink>
+
           <button
             type="button"
             onClick={alternarModoEnPartida}
@@ -201,22 +246,10 @@ export default function AppShell({ children }) {
             {esModoEnPartida ? (
               <Dices className="h-5 w-5" />
             ) : (
-              <Wrench className="h-5 w-5" />
+              <User className="h-5 w-5" />
             )}
-            {esModoEnPartida ? 'En Partida' : 'Preparación'}
+            {esModoEnPartida ? 'En Mesa' : 'Preparar'}
           </button>
-
-          <NavLink
-            to="/perfil"
-            className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${
-                isActive ? 'text-accent' : 'text-ink-muted'
-              }`
-            }
-          >
-            <User className="h-5 w-5" />
-            Perfil
-          </NavLink>
         </div>
       </nav>
     </div>
