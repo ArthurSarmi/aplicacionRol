@@ -163,3 +163,36 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 - **Evidencias recomendadas para la memoria DAW:**
   - Captura de la ficha de **Aldric Valen (D&D 5e)** con carta volteada e inventario recalculando CA, y de **Akodo Kenji (L5R)** con los 5 Anillos y el asistente de PX.
   - Captura de la tabla `personajes` en el **Table Editor** de Supabase mostrando las columnas `JSONB`.
+
+
+---
+
+### 7. Fase 5 — Lanzador de Dados Personal, Escena en Tiempo Real y Narrativa (Pistas y Diario)
+- **Módulos DAW relacionados:** DWEC, DWES / Bases de Datos (Realtime y RLS) y DIW.
+- **Decisiones técnicas tomadas:**
+  - **Esquema en tiempo real y seguridad (`05_fase5_realtime_escena_narrativa.sql`):** Creación de `escena_pnjs`, `escena_iniciativa`, `campana_pistas`, `campana_diario` y `tiradas_historial` con políticas RLS estrictas, permisos `GRANT` explícitos y publicación idempotente en `supabase_realtime` (incluyendo también `personajes` para sincronizar el estado vital del grupo).
+  - **Privacidad y auditoría de tiradas:** En `tiradas_historial`, cada jugador solo puede consultar sus propias tiradas (`usuario_id = auth.uid()`), mientras que el Director de Juego audita todas las tiradas de la campaña y dispone de tiradas ocultas tras la pantalla (`es_oculta_master = true`).
+  - **Audio resiliente sin dependencias (`src/lib/diceAudio.js`):** Efectos sintetizados con Web Audio API respetando `preferencias_json.sonido_dados` y con fallo silencioso seguro en entornos sin dispositivo de audio, priorizando un feedback visual claro (brillo en críticos, alerta en pifias y animación de sello de lacre).
+  - **Hook reutilizable de WebSockets (`src/hooks/useRealtimeTable.js`):** Centraliza la suscripción `postgres_changes` filtrada por `campana_id` para iniciativa, PNJs, pistas, diario, tiradas y personajes.
+  - **Narrativa inmersiva:** Tablón de Pistas con carga de imagen (subida directa a Supabase Storage o URL externa), destinatario selectivo (todo el grupo o jugador concreto) y animación de **sello de lacre rompiéndose** al revelar pistas ocultas; Diario de Sesiones en Markdown abierto tanto al Máster como a jugadores cronistas.
+- **Archivos creados y modificados:**
+  - Base de datos: `supabase/migrations/05_fase5_realtime_escena_narrativa.sql`.
+  - Lógica y hooks: `src/lib/diceAudio.js`, `src/hooks/useRealtimeTable.js`, `src/hooks/useDiceRoller.js`.
+  - Componentes de dados y escena: `src/components/dice/FloatingDiceRoller.jsx`, `src/components/master/NpcManager.jsx`, `src/components/master/InitiativeTracker.jsx`, `src/components/master/CluesBoard.jsx`, `src/components/master/SessionJournal.jsx`.
+  - Integración en vistas: `src/pages/CampaignPage.jsx` y `src/pages/CharacterSheetPage.jsx`.
+- **Verificación (Checklist Fase 5):**
+  - [x] Migración SQL y publicación `supabase_realtime` preparadas con datos de demostración en Demo D&D 5e y Demo L5R.
+  - [x] Lanzador flotante de dados (poliédricos + L5R), tiradas ocultas del Máster y pestaña de Auditoría del DM implementados.
+  - [x] Gestor exprés de PNJs con clonado automático (`Bandido 1` → `Bandido 2`) y Rastreador de Iniciativa sincronizado vía Realtime implementados.
+  - [x] Tablón de Pistas con animación de sello de lacre y Diario de Sesiones en Markdown implementados.
+  - [x] Compilación limpia (`vite build`) sin errores ni advertencias de iconos o sintaxis.
+- **Commit asociado:** `feat(fase-5): lanzador de dados personal/auditoria, escena Realtime, pistas con lacre y diario` (rama `develop` y sincronizado en `main`).
+- **Nota de entorno:** Las pruebas de audio de Web Audio API quedan pendientes para un entorno con salida de sonido; la aplicación gestiona de forma silenciosa los entornos sin audio.
+
+---
+
+## Próximos hitos planificados (antes de acometer la Fase 6)
+1. **Incorporación de manuales reales:** Carga y estructuración de contenido real de **Dungeons & Dragons 5e** y **La Leyenda de los 5 Anillos (PDF)**.
+2. **Ideas y mejoras adicionales:** Nuevas funcionalidades propuestas por el autor para enriquecer la experiencia antes del despliegue final.
+3. **Batería de testeo general guiado (QA integral):** Checklist interactivo tarea a tarea cubriendo flujos completos (autenticación con email real, roles dinámicos, manuales, personajes, tiempo real multi-dispositivo y audio).
+4. **Fase 6:** Pulido *responsive*, optimización PWA y despliegue en producción (Vercel + Supabase URL Configuration).

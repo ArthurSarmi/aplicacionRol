@@ -27,6 +27,7 @@ import AbilityFlipCard from '../components/character/AbilityFlipCard';
 import InventorySection from '../components/character/InventorySection';
 import LevelUpModal from '../components/character/LevelUpModal';
 import QuickRollToast from '../components/character/QuickRollToast';
+import FloatingDiceRoller from '../components/dice/FloatingDiceRoller';
 import { supabase } from '../lib/supabaseClient';
 import { useTheme } from '../context/ThemeContext';
 import { useManuals } from '../context/ManualsContext';
@@ -1180,6 +1181,14 @@ export default function CharacterSheetPage() {
       <QuickRollToast
         tirada={tiradaActual}
         onClose={() => setTiradaActual(null)}
+      />
+
+      <FloatingDiceRoller
+        campanaId={personaje.campana_id}
+        sistema={personaje.sistema_juego}
+        esDemo={esDemo}
+        esMaster={esMasterEfectivo}
+        personajeNombre={personaje.nombre}
       />
     </AppShell>
   );
