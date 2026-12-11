@@ -15,6 +15,7 @@ import UpdatePasswordPage from './pages/UpdatePasswordPage';
 import DashboardPage from './pages/DashboardPage';
 import ProfilePage from './pages/ProfilePage';
 import CampaignPage from './pages/CampaignPage';
+import CharacterSheetPage from './pages/CharacterSheetPage';
 import ManualsPage from './pages/ManualsPage';
 import FavoritesPage from './pages/FavoritesPage';
 
@@ -66,6 +67,14 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <CampaignPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/personaje/:id"
+                element={
+                  <ProtectedRoute>
+                    <CharacterSheetPage />
                   </ProtectedRoute>
                 }
               />

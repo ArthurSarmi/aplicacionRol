@@ -25,10 +25,17 @@ import {
 import AppShell from '../components/ui/AppShell';
 import Modal from '../components/ui/Modal';
 import EditCampaignModal from '../components/campaigns/EditCampaignModal';
+import CharacterWizardModal from '../components/character/CharacterWizardModal';
+import { supabase } from '../lib/supabaseClient';
+import { useAuth } from '../context/AuthContext';
 import { useCampaign } from '../context/CampaignContext';
 import { useTheme } from '../context/ThemeContext';
 import { useManuals } from '../context/ManualsContext';
 import { obtenerInfoSistema } from '../lib/campaignUtils';
+import {
+  calcularEstadisticasDnd,
+  calcularEstadisticasL5r,
+} from '../lib/characterStats';
 
 const ANILLOS_L5R = [
   { id: 'tierra', nombre: 'Tierra', enfoque: 'Resistencia y aplomo' },
@@ -42,6 +49,7 @@ export default function CampaignPage() {
   const { id } = useParams();
   const navigate = useNavigate();
 
+  const { user } = useAuth();
   const {
     campanaActiva,
     participantesActivos,
@@ -74,6 +82,9 @@ export default function CampaignPage() {
   const [copiado, setCopiado] = useState(false);
   const [regenerando, setRegenerando] = useState(false);
   const [modalEditar, setModalEditar] = useState(false);
+  const [modalWizard, setModalWizard] = useState(false);
+  const [personajesCampana, setPersonajesCampana] = useState([]);
+  const [cargandoPersonajes, setCargandoPersonajes] = useState(false);
   const [modalConfirmarAccion, setModalConfirmarAccion] = useState(null); // 'eliminar' | 'abandonar' | null
   const [procesandoAccion, setProcesandoAccion] = useState(false);
   const [errorAccion, setErrorAccion] = useState('');
@@ -94,6 +105,28 @@ export default function CampaignPage() {
       activo = false;
     };
   }, [id, abrirCampana]);
+
+  const cargarPersonajes = async (campanaId) => {
+    if (!supabase || !campanaId) return;
+    setCargandoPersonajes(true);
+    const { data, error } = await supabase.rpc('obtener_personajes_campana', {
+      p_campana_id: campanaId,
+    });
+    setCargandoPersonajes(false);
+    if (!error && Array.isArray(data)) {
+      setPersonajesCampana(data);
+    } else {
+      setPersonajesCampana([]);
+    }
+  };
+
+  useEffect(() => {
+    if (campanaActiva?.id) {
+      cargarPersonajes(campanaActiva.id);
+    } else {
+      setPersonajesCampana([]);
+    }
+  }, [campanaActiva?.id]);
 
   const esDemo = Boolean(campanaActiva?.es_demo);
   const rolEfectivo = esDemo ? rolDemoSimulado : miRolActivo;
@@ -409,6 +442,131 @@ export default function CampaignPage() {
         {/* Área de trabajo adaptada al Rol (Máster vs Jugador) y al Modo */}
         <div className="grid gap-5 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
+            {/* Personajes de la Campaña (Vista Panorámica / Acceso a Fichas) */}
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 text-accent">
+                    <Shield className="h-5 w-5" />
+                    <h2 className="text-lg font-bold text-ink">
+                      {esMaster
+                        ? 'Personajes del Grupo (Vista Panorámica)'
+                        : 'Personajes de la Mesa'}
+                    </h2>
+                  </div>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    {esDemo
+                      ? 'Abre la ficha Demo para probar cartas 3D, equipo con modificadores, 5 Anillos y notas del Máster.'
+                      : 'Abre una ficha para consultar estadísticas, equipar armas o gestionar recursos en vivo.'}
+                  </p>
+                </div>
+
+                {!esDemo && !esModoEnPartida && (
+                  <button
+                    type="button"
+                    onClick={() => setModalWizard(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast hover:bg-accent-hover"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Crear personaje
+                  </button>
+                )}
+              </div>
+
+              {cargandoPersonajes ? (
+                <div className="mt-4 flex items-center justify-center gap-2 py-6 text-xs text-ink-muted">
+                  <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                  Cargando fichas...
+                </div>
+              ) : personajesCampana.length === 0 ? (
+                <div className="mt-4 rounded-xl border border-dashed border-border bg-surface-elevated/50 p-6 text-center text-xs text-ink-muted">
+                  {esDemo ? (
+                    <span>
+                      Ejecuta{' '}
+                      <code className="rounded bg-surface px-1.5 py-0.5 text-ink">
+                        supabase/migrations/04_fase4_personajes.sql
+                      </code>{' '}
+                      para cargar el personaje de demostración interactivo.
+                    </span>
+                  ) : (
+                    <span>
+                      Aún no hay personajes en esta campaña. Pulsa{' '}
+                      <strong>Crear personaje</strong> para lanzar el asistente en
+                      5 pasos.
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {personajesCampana.map((pj) => {
+                    const esPropio = pj.usuario_id === user?.id;
+                    const s =
+                      pj.sistema_juego === 'l5r'
+                        ? calcularEstadisticasL5r(pj)
+                        : calcularEstadisticasDnd(pj);
+
+                    return (
+                      <Link
+                        key={pj.id}
+                        to={`/personaje/${pj.id}`}
+                        className="group flex flex-col justify-between rounded-xl border border-border bg-surface-elevated p-4 transition-colors hover:border-accent"
+                      >
+                        <div className="flex items-center gap-3">
+                          {pj.avatar_url ? (
+                            <img
+                              src={pj.avatar_url}
+                              alt={pj.nombre}
+                              className={`h-11 w-11 rounded-xl object-cover ${
+                                s.alertaCritica
+                                  ? 'ring-2 ring-danger'
+                                  : 'border border-accent/60'
+                              }`}
+                            />
+                          ) : (
+                            <div
+                              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface font-display text-lg font-bold text-accent ${
+                                s.alertaCritica
+                                  ? 'ring-2 ring-danger'
+                                  : 'border border-border'
+                              }`}
+                            >
+                              {pj.nombre.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-ink group-hover:text-accent">
+                              {pj.nombre}
+                            </p>
+                            <p className="truncate text-[11px] text-ink-muted">
+                              {pj.sistema_juego === 'dnd5e'
+                                ? `${pj.atributos_json?.raza || ''} ${pj.atributos_json?.clase || ''} · Nv.${pj.nivel_o_rango}`
+                                : `${pj.atributos_json?.clan || ''} · Rango ${pj.nivel_o_rango}`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5 text-[11px]">
+                          {pj.sistema_juego === 'dnd5e' ? (
+                            <span className="font-semibold text-ink">
+                              PV {s.pvActual}/{s.pvMax} · CA {s.caTotal}
+                            </span>
+                          ) : (
+                            <span className="font-semibold text-ink">
+                              Fatiga {s.fatigaActual}/{s.aguanteMax} · Def. {s.defensaFisica}
+                            </span>
+                          )}
+
+                          <span className="font-semibold text-accent">
+                            {esPropio ? 'Mi ficha →' : 'Abrir ficha →'}
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
             {esMaster ? (
               <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
                 <div className="flex items-center gap-2 text-accent">
@@ -622,6 +780,13 @@ export default function CampaignPage() {
         abierto={modalEditar}
         onClose={() => setModalEditar(false)}
         campana={campanaActiva}
+      />
+
+      <CharacterWizardModal
+        abierto={modalWizard}
+        onClose={() => setModalWizard(false)}
+        campana={campanaActiva}
+        onCreado={() => cargarPersonajes(campanaActiva.id)}
       />
 
       <Modal

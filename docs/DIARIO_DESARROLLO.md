@@ -136,3 +136,30 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 - **Evidencias recomendadas para la memoria DAW:**
   - Captura de la paleta `Ctrl + K` buscando reglas y ejecutando `/tirar 1d20+5`.
   - Captura del visor `react-pdf` abierto en una página marcada y de la vista `/favoritos` con accesos anclados.
+
+
+---
+
+### 6. Fase 4 — Asistente de Personajes, Ficha Interactiva e Inventario con Modificadores
+- **Módulos DAW relacionados:** DWEC, DWES / Bases de Datos y DIW.
+- **Decisiones técnicas tomadas:**
+  - **Modelo híbrido relacional + JSONB (`04_fase4_personajes.sql`):** Tabla `public.personajes` con `atributos_json`, `recursos_json`, `habilidades_json` e `inventario_json` soportando tanto D&D 5e como L5R en una sola tabla.
+  - **Blindaje real de privacidad por columnas en PostgreSQL:** Se revocó `SELECT` directo sobre `notas_master` e `historia_secreta` en `public.personajes`, protegiéndolas además en escritura mediante el *trigger* `proteger_campos_personaje()`. Las lecturas autorizadas se realizan a través de las RPC `SECURITY DEFINER` `obtener_personajes_campana` y `obtener_personaje_seguro`, que enmascaran `notas_master` (solo Máster) e `historia_secreta` (solo dueño y Máster) directamente en servidor.
+  - **Motor de cálculos puros (`src/lib/characterStats.js` y `src/hooks/useCharacterStats.js`):** Recálculo automático de CA según armadura + escudo equipados y bonificadores de ataque/daño en D&D 5e; cálculo automático de Aguante, Compostura, Concentración, Vigilancia, defensa física y costes de PX (`Anillo × 3`, `Habilidad × 2`) en L5R; y simulador de dados de Anillo + Habilidad de L5R.
+  - **Interactividad de mesa (DIW):** Cartas desplegables 3D volteables (`AbilityFlipCard.jsx`), alerta visual pulsante en el borde del retrato cuando baja salud o compostura, *toast* flotante animado para tiradas rápidas (`QuickRollToast.jsx`), asistente de Subida de Nivel / Gasto de PX (`LevelUpModal.jsx`) y botón de **Modo Edición Libre**.
+  - **Personajes de demostración precargados:** *Aldric Valen (Demo D&D 5e)* y *Akodo Kenji (Demo L5R)* listos para explorar con equipo, conjuros/técnicas, historias y notas del Máster.
+- **Archivos creados y modificados:**
+  - Base de datos: `supabase/migrations/04_fase4_personajes.sql`.
+  - Lógica y hooks: `src/lib/characterStats.js`, `src/hooks/useCharacterStats.js`.
+  - Componentes de personaje: `src/components/character/CharacterWizardModal.jsx`, `src/components/character/AbilityFlipCard.jsx`, `src/components/character/InventorySection.jsx`, `src/components/character/LevelUpModal.jsx`, `src/components/character/QuickRollToast.jsx`.
+  - Páginas y enrutamiento: `src/pages/CharacterSheetPage.jsx` (`/personaje/:id`), `src/pages/CampaignPage.jsx` y `src/App.jsx`.
+- **Verificación (Checklist Fase 4):**
+  - [x] Equipar/desequipar armadura o escudo en el inventario recalcula automáticamente la CA / Defensa en la cabecera de la ficha y actualiza los botones de combate.
+  - [x] Pulsar una carta de conjuro o técnica la voltea en 3D mostrando su descripción oficial del manual y permitiendo ejecutarla con aviso animado.
+  - [x] Privacidad verificada: `notas_master` solo es visible y editable por el Director de Juego, e `historia_secreta` únicamente por el dueño y el Máster (blindado en PostgreSQL).
+  - [x] Asistente de creación en 5 pasos probado guardando personaje real en `public.personajes` en Supabase.
+  - [x] Compilación limpia (`vite build`) sin errores.
+- **Commit asociado:** `feat(fase-4): wizard 5 pasos, ficha interactiva 3D, inventario con modificadores y blindaje RLS` (rama `develop` y sincronizado en `main`).
+- **Evidencias recomendadas para la memoria DAW:**
+  - Captura de la ficha de **Aldric Valen (D&D 5e)** con carta volteada e inventario recalculando CA, y de **Akodo Kenji (L5R)** con los 5 Anillos y el asistente de PX.
+  - Captura de la tabla `personajes` en el **Table Editor** de Supabase mostrando las columnas `JSONB`.
