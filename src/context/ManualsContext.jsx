@@ -43,13 +43,31 @@ export function ManualsProvider({ children }) {
     setCargando(true);
     setErrorManuales('');
     try {
-      const [resEntradas, resVinculos, resPdfs, resColecciones] =
-        await Promise.all([
-          supabase
+      const cargarTodasEntradas = async () => {
+        const PAGE_SIZE = 1000;
+        const acumuladas = [];
+        let desde = 0;
+
+        while (true) {
+          const { data, error } = await supabase
             .from('manuales_entradas')
             .select('*')
             .order('es_oficial', { ascending: false })
-            .order('titulo', { ascending: true }),
+            .order('titulo', { ascending: true })
+            .range(desde, desde + PAGE_SIZE - 1);
+
+          if (error) return { data: null, error };
+          if (data && data.length > 0) acumuladas.push(...data);
+          if (!data || data.length < PAGE_SIZE) break;
+          desde += PAGE_SIZE;
+        }
+
+        return { data: acumuladas, error: null };
+      };
+
+      const [resEntradas, resVinculos, resPdfs, resColecciones] =
+        await Promise.all([
+          cargarTodasEntradas(),
           supabase.from('campana_homebrew').select('*'),
           supabase
             .from('manuales_pdf')

@@ -40,3 +40,7 @@ Thumbs.db
 
 # Supabase local
 supabase/.temp
+
+# Fuentes pesadas / PDFs de manuales (no subir a GitHub)
+docs/fuentes/
+*.pdf

@@ -191,8 +191,27 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 
 ---
 
+## Sesión 2 — 13/12/2026
+
+### 8. Incorporación de Manuales Reales (D&D 5e SRD en español y L5A 4ª Edición)
+- **Módulos DAW relacionados:** DWES / Bases de Datos, DWEC y DIW.
+- **Decisiones técnicas tomadas:**
+  - **Extracción automática de L5A 4ª Edición desde PDF (`scripts/generate-l5a-sql.mjs`):** Uso de `pdfjs-dist` en Node.js con lectura en doble columna, deduplicación de capas de sombra tipográfica, limpieza de cabeceras/pies de página y normalización de versalitas en español para generar `supabase/migrations/07_manuales_reales_l5a.sql` (**292 entradas**: 9 clanes, 38 familias, 23 escuelas, 182 conjuros/técnicas elementales, 34 piezas de equipo y 6 bloques de reglas base).
+  - **Carga completa de D&D 5e SRD 5.1 en español (`scripts/generate-dnd5e-sql.mjs` + `scripts/dnd5e-es-dict.mjs`):** Combinación del repositorio abierto en español `Magical20-ai/5e-database-spanish` (clases y conjuros) con diccionario completo al español para razas, 237 objetos de equipo, 33 secciones de reglas SRD y 15 estados de combate (**622 entradas** totales en `06_manuales_reales_dnd5e_p1..p4.sql`), manteniendo compatibilidad exacta con `datos_mecanicos_json` del Wizard e Inventario.
+  - **Paginación sin límite de 1.000 filas (`ManualsContext.jsx`):** Actualización de `cargarEntradas()` para consultar `manuales_entradas` en bloques paginados con `.range()` de 1.000 registros y evitar el truncado por defecto de PostgREST al superar las 1.000 entradas entre oficiales y *homebrew*.
+  - **Seguridad y control de versiones (`.gitignore`):** Exclusión de `docs/fuentes/` y `*.pdf` para mantener fuera del repositorio los PDFs originales y JSONs en bruto.
+- **Incidencias encontradas y resueltas:**
+  - *Deshidratación de `node_modules` por OneDrive:* Varios archivos de `@babel/helper-compilation-targets` quedaron como marcadores en la nube provocando pantalla en blanco en `vite dev`. Resuelto reinstalando en limpio con `npm.cmd ci`.
+  - *Cortes al pegar SQL extenso en el SQL Editor web de Supabase:* Un archivo único de ~758 KB con saltos de línea literales provocaba truncados (`ERROR: 42P01`). Solución: compactar cada fila a una sola línea (`\n` literal compatible con `SimpleMarkdown.jsx`, apóstrofe tipográfico en prosa) y dividir la carga en 4 partes (`p1`–`p4`, < 225 KB cada una).
+  - *Limpieza de títulos extraídos del PDF de L5A:* Se eliminaron duplicados de sombra (`Dai Tsuchi`, `Tetsubo`, `Aiguchi y Tanto`), cabeceras coladas y cortes de versalitas con tilde (`Álzate, Agua/Aire/Tierra`, `Inversión de Suerte`).
+- **Verificación:**
+  - [x] Migraciones `06_manuales_reales_dnd5e_p1..p4.sql` (622 entradas) y `07_manuales_reales_l5a.sql` (292 entradas) ejecutadas en Supabase sin errores.
+  - [x] Visualización homogénea en español verificada en vivo en `http://localhost:5173/`.
+  - [x] Compilación limpia (`vite build`) tras los cambios en `ManualsContext.jsx`.
+
+---
+
 ## Próximos hitos planificados (antes de acometer la Fase 6)
-1. **Incorporación de manuales reales:** Carga y estructuración de contenido real de **Dungeons & Dragons 5e** y **La Leyenda de los 5 Anillos (PDF)**.
-2. **Ideas y mejoras adicionales:** Nuevas funcionalidades propuestas por el autor para enriquecer la experiencia antes del despliegue final.
-3. **Batería de testeo general guiado (QA integral):** Checklist interactivo tarea a tarea cubriendo flujos completos (autenticación con email real, roles dinámicos, manuales, personajes, tiempo real multi-dispositivo y audio).
-4. **Fase 6:** Pulido *responsive*, optimización PWA y despliegue en producción (Vercel + Supabase URL Configuration).
+1. **Ideas y mejoras adicionales:** Nuevas funcionalidades propuestas por el autor para enriquecer la experiencia antes del despliegue final.
+2. **Batería de testeo general guiado (QA integral):** Checklist interactivo tarea a tarea cubriendo flujos completos (autenticación con email real, roles dinámicos, manuales, personajes, tiempo real multi-dispositivo y audio).
+3. **Fase 6:** Pulido *responsive*, optimización PWA y despliegue en producción (Vercel + Supabase URL Configuration).
