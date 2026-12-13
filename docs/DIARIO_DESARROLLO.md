@@ -232,6 +232,16 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 - **Verificación:**
   - [x] Compilación limpia (`vite build`) sin errores tras todos los cambios.
 
+### 11. Logotipo Oficial, Iconos PWA y Rediseño Equilibrado del Encabezado
+- **Módulos DAW relacionados:** DIW (Diseño de Interfaces Web) y Despliegue (PWA).
+- **Decisiones técnicas tomadas:**
+  - **Optimización de activos gráficos desde `docs/fuentes/logo_app.jpeg`:** Generación en `public/` de versiones recortadas y comprimidas (`logo-app.png` 256×256, `favicon-32x32.png` 32×32, `apple-touch-icon.png` 180×180, `icon-192.png` y `icon-512.png`) e integración en `index.html` y `public/manifest.json`.
+  - **Componente reutilizable `BrandLogo.jsx`:** Encapsulación del logotipo con tamaños `sm`, `md` y `lg` y borde temático camaleónico, integrado en `AppShell.jsx` y `AuthLayout.jsx` (cabecera y tarjeta de acceso/registro).
+  - **Equilibrio visual y responsivo del encabezado (`AppShell.jsx` y `AuthLayout.jsx`):** Altura fija `h-16`, botones y enlaces normalizados a `h-9` y `rounded-xl`, divisores verticales entre grupos funcionales, contenedor `max-w-7xl`, protección `shrink-0` + `whitespace-nowrap` en navegación y expansión escalonada de etiquetas (`lg:` / `xl:`) para evitar solapamientos con `Favoritos`.
+- **Verificación:**
+  - [x] Compilación limpia (`vite build`) sin errores tras todos los cambios.
+  - [x] Comprobación visual en vivo en `http://localhost:5173/`.
+
 ---
 
 ## Próximos hitos (QA Integral y Despliegue en Producción)
