@@ -8,16 +8,19 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Shield,
   Sparkles,
   User,
 } from 'lucide-react';
 import AppShell from '../components/ui/AppShell';
 import CampaignCard from '../components/campaigns/CampaignCard';
+import MyCharacterCard from '../components/character/MyCharacterCard';
 import CreateCampaignModal from '../components/campaigns/CreateCampaignModal';
 import JoinCampaignModal from '../components/campaigns/JoinCampaignModal';
 import { useAuth } from '../context/AuthContext';
 import { useCampaign } from '../context/CampaignContext';
 import { useTheme } from '../context/ThemeContext';
+import { supabase } from '../lib/supabaseClient';
 
 export default function DashboardPage() {
   const { user, perfil } = useAuth();
@@ -34,11 +37,43 @@ export default function DashboardPage() {
   const [modalCrear, setModalCrear] = useState(false);
   const [modalUnirse, setModalUnirse] = useState(false);
   const [filtroRol, setFiltroRol] = useState('todas'); // 'todas' | 'master' | 'jugador'
+  const [misPersonajes, setMisPersonajes] = useState([]);
+  const [cargandoPersonajes, setCargandoPersonajes] = useState(true);
 
   // Al volver al Dashboard, restauramos el tema al sistema favorito del perfil
   useEffect(() => {
     cerrarCampanaActiva();
   }, [cerrarCampanaActiva]);
+
+  useEffect(() => {
+    let activo = true;
+    async function cargarMisPersonajes() {
+      if (!user?.id) {
+        setMisPersonajes([]);
+        setCargandoPersonajes(false);
+        return;
+      }
+      setCargandoPersonajes(true);
+      const { data, error } = await supabase
+        .from('personajes')
+        .select(
+          'id, campana_id, nombre, sistema_juego, avatar_url, nivel_o_rango, atributos_json, recursos_json, actualizado_en, campanas(titulo)'
+        )
+        .eq('usuario_id', user.id)
+        .order('actualizado_en', { ascending: false });
+
+      if (!activo) return;
+      if (!error && data) {
+        setMisPersonajes(data);
+      }
+      setCargandoPersonajes(false);
+    }
+
+    cargarMisPersonajes();
+    return () => {
+      activo = false;
+    };
+  }, [user?.id]);
 
   const nombreVisible =
     perfil?.nombre_mostrar ||
@@ -127,6 +162,37 @@ export default function DashboardPage() {
               Reintentar
             </button>
           </div>
+        )}
+
+        {/* Mis Personajes (Acceso directo a fichas con retrato visual) */}
+        {(cargandoPersonajes || misPersonajes.length > 0) && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Shield className="h-5 w-5 text-accent" />
+                <h2 className="text-xl font-bold">Mis personajes</h2>
+                <span className="rounded-full border border-border bg-surface-elevated px-2.5 py-0.5 text-xs font-semibold text-ink-muted">
+                  {misPersonajes.length}
+                </span>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Abre tu ficha directamente sin pasar por la pantalla de campaña.
+              </p>
+            </div>
+
+            {cargandoPersonajes ? (
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface py-8 text-sm text-ink-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-accent" />
+                Cargando tus personajes...
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {misPersonajes.map((pj) => (
+                  <MyCharacterCard key={pj.id} personaje={pj} />
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
         {/* Mis Campañas */}

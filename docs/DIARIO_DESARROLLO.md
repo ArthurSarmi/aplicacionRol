@@ -209,6 +209,17 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
   - [x] Visualización homogénea en español verificada en vivo en `http://localhost:5173/`.
   - [x] Compilación limpia (`vite build`) tras los cambios en `ManualsContext.jsx`.
 
+### 9. Acceso directo "Mis Personajes" en Dashboard y Tablero Táctico en Tiempo Real (VTT)
+- **Módulos DAW relacionados:** DWEC, DIW y DWES / Bases de Datos (Realtime y RLS).
+- **Decisiones técnicas tomadas:**
+  - **Acceso directo a personajes desde Dashboard (`MyCharacterCard.jsx` + `DashboardPage.jsx`):** Consulta segura de columnas públicas/propias de `public.personajes` (respetando la revocación de `notas_master` e `historia_secreta`) mostrando el retrato/avatar del personaje, sistema (`D&D` / `L5R`), campaña y estado vital (PV / Aguante) con enlace directo a `/personaje/:id`.
+  - **Tablero / Mapa Táctico en Tiempo Real (`08_mapa_tablero_realtime.sql` + `TacticalMapBoard.jsx`):** Nueva pestaña **Mapa / Tablero** en `CampaignPage.jsx` con tablas `escena_mapas` y `escena_mapa_tokens` publicadas en `supabase_realtime`.
+  - **Funcionalidades VTT para DM y Jugadores:** Carga de imagen de mapa o escena (Storage o URL), alternancia entre modo tablero con cuadrícula configurable (10–24 columnas) y modo imagen descriptiva, importación en 1 clic de PJs de la campaña y PNJs de la escena, creación de fichas personalizadas (PJ, Aliado, Enemigo, Marcador) con tamaño (`1×1`, `2×2`, `3×3`) y visibilidad oculta/visible, arrastre táctil/ratón (*Pointer Events*) con imán opcional a casillas y control RLS para permitir o bloquear que los jugadores muevan su propia ficha.
+- **Incidencias resueltas y estado al pausar (13/12/2026):**
+  - *Seed de tableros demo en `08_mapa_tablero_realtime.sql`:* Se sustituyeron los UUID fijos por `INSERT ... SELECT` dinámico sobre `campanas` (`es_demo = true`) y `personajes`.
+  - *Prop `personajesCampana` y controles en `TacticalMapBoard.jsx`:* Se corrigió la prop en `CampaignPage.jsx`, se mantuvieron visibles los controles del Máster tanto en *Preparación* como en *En Partida*, se añadió soporte en memoria para modo Demo (`esDemo`) y accesos directos en el estado vacío del tablero.
+  - **Pendiente al retomar:** Verificar en vivo (`npm.cmd run dev`) la pestaña **Mapa / Tablero** tras los últimos ajustes y continuar con el QA integral y la Fase 6.
+
 ---
 
 ## Próximos hitos planificados (antes de acometer la Fase 6)

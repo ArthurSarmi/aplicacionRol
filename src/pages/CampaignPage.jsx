@@ -12,6 +12,7 @@ import {
   Flame,
   Loader2,
   LogOut,
+  Map as MapIcon,
   Pencil,
   RefreshCw,
   ScrollText,
@@ -30,6 +31,7 @@ import InitiativeTracker from '../components/master/InitiativeTracker';
 import NpcManager from '../components/master/NpcManager';
 import CluesBoard from '../components/master/CluesBoard';
 import SessionJournal from '../components/master/SessionJournal';
+import TacticalMapBoard from '../components/master/TacticalMapBoard';
 import FloatingDiceRoller from '../components/dice/FloatingDiceRoller';
 import { supabase } from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
@@ -433,6 +435,18 @@ export default function CampaignPage() {
             </button>
             <button
               type="button"
+              onClick={() => setPestana('mapa')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+                pestana === 'mapa'
+                  ? 'bg-accent text-accent-contrast'
+                  : 'border border-border bg-surface-elevated text-ink-muted hover:text-ink'
+              }`}
+            >
+              <MapIcon className="h-4 w-4" />
+              Mapa / Tablero
+            </button>
+            <button
+              type="button"
               onClick={() => setPestana('pistas')}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
                 pestana === 'pistas'
@@ -718,7 +732,19 @@ export default function CampaignPage() {
           </div>
         )}
 
-        {/* PESTAÑA 2: TABLÓN DE PISTAS REVELABLES */}
+        {/* PESTAÑA 2: MAPA / TABLERO TÁCTICO EN TIEMPO REAL */}
+        {pestana === 'mapa' && (
+          <TacticalMapBoard
+            campanaId={campanaActiva.id}
+            esMaster={esMaster}
+            userId={user?.id}
+            personajes={personajesCampana}
+            esDemo={esDemo}
+            esModoEnPartida={esModoEnPartida}
+          />
+        )}
+
+        {/* PESTAÑA 3: TABLÓN DE PISTAS REVELABLES */}
         {pestana === 'pistas' && (
           <CluesBoard
             campanaId={campanaActiva.id}
