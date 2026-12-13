@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Camera,
   Eye,
   EyeOff,
   Grid3X3,
@@ -66,6 +67,8 @@ export default function TacticalMapBoard({
   const [nuevoColor, setNuevoColor] = useState('#dc2626');
   const [nuevoTamano, setNuevoTamano] = useState(1);
   const [nuevoVisible, setNuevoVisible] = useState(true);
+  const [nuevoAvatarUrl, setNuevoAvatarUrl] = useState('');
+  const [subiendoAvatarToken, setSubiendoAvatarToken] = useState(null);
   const [snapCuadricula, setSnapCuadricula] = useState(true);
 
   // Estado de arrastre (Pointer Events)
@@ -158,6 +161,19 @@ export default function TacticalMapBoard({
         personajes.filter((p) => p.usuario_id === userId).map((p) => p.id)
       ),
     [personajes, userId]
+  );
+
+  const personajesPorId = useMemo(
+    () => new Map((personajes || []).map((p) => [p.id, p])),
+    [personajes]
+  );
+
+  const obtenerAvatarToken = useCallback(
+    (token) =>
+      (token.personaje_id && personajesPorId.get(token.personaje_id)?.avatar_url) ||
+      token.avatar_url ||
+      null,
+    [personajesPorId]
   );
 
   const tokensVisibles = useMemo(
@@ -297,6 +313,75 @@ export default function TacticalMapBoard({
     );
   };
 
+  const subirImagenAvatarToken = async (file) => {
+    if (!file) return null;
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg('La imagen de la ficha no puede superar los 2 MB.');
+      return null;
+    }
+    setErrorMsg('');
+    if (esDemo) {
+      return URL.createObjectURL(file);
+    }
+    if (!supabase || !userId) return null;
+
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+    const ruta = `${userId}/tokens/${Date.now()}.${ext}`;
+    const { error: errUp } = await supabase.storage
+      .from('avatares')
+      .upload(ruta, file, { upsert: true });
+
+    if (errUp) {
+      setErrorMsg(`Error al subir imagen de ficha: ${errUp.message}`);
+      return null;
+    }
+
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from('avatares').getPublicUrl(ruta);
+    return publicUrl;
+  };
+
+  const handleSubirAvatarNuevoToken = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSubiendoAvatarToken('nuevo');
+    const url = await subirImagenAvatarToken(file);
+    if (url) setNuevoAvatarUrl(url);
+    setSubiendoAvatarToken(null);
+  };
+
+  const handleCambiarAvatarTokenExistente = async (token, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !esMaster) return;
+    setSubiendoAvatarToken(token.id);
+    const url = await subirImagenAvatarToken(file);
+    setSubiendoAvatarToken(null);
+    if (!url) return;
+
+    if (esDemo) {
+      setTokens((prev) =>
+        prev.map((t) => (t.id === token.id ? { ...t, avatar_url: url } : t))
+      );
+      return;
+    }
+
+    const { error } = await supabase
+      .from('escena_mapa_tokens')
+      .update({ avatar_url: url })
+      .eq('id', token.id);
+
+    if (error) {
+      setErrorMsg(`No se pudo actualizar la imagen de la ficha: ${error.message}`);
+    } else {
+      setTokens((prev) =>
+        prev.map((t) => (t.id === token.id ? { ...t, avatar_url: url } : t))
+      );
+    }
+  };
+
   const handleCrearTokenManual = async (e) => {
     e.preventDefault();
     if (!nuevoNombre.trim()) return;
@@ -304,10 +389,12 @@ export default function TacticalMapBoard({
       nombre: nuevoNombre,
       tipo: nuevoTipo,
       color: nuevoColor,
+      avatar_url: nuevoAvatarUrl.trim() || null,
       tamano: nuevoTamano,
       visible_jugadores: nuevoVisible,
     });
     setNuevoNombre('');
+    setNuevoAvatarUrl('');
     setMostrarFormToken(false);
   };
 
@@ -767,6 +854,52 @@ export default function TacticalMapBoard({
                 Crear
               </button>
             </div>
+            <div className="sm:col-span-5 flex flex-wrap items-center gap-2">
+              {nuevoAvatarUrl ? (
+                <img
+                  src={nuevoAvatarUrl}
+                  alt="Vista previa ficha"
+                  className="h-8 w-8 rounded-full border border-accent object-cover"
+                />
+              ) : (
+                <span
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold text-white"
+                  style={{ backgroundColor: nuevoColor }}
+                >
+                  {(nuevoNombre || 'F').slice(0, 2).toUpperCase()}
+                </span>
+              )}
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-accent">
+                {subiendoAvatarToken === 'nuevo' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                ) : (
+                  <Camera className="h-3.5 w-3.5 text-accent" />
+                )}
+                Subir imagen de ficha
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleSubirAvatarNuevoToken}
+                  className="hidden"
+                />
+              </label>
+              <input
+                type="url"
+                value={nuevoAvatarUrl}
+                onChange={(e) => setNuevoAvatarUrl(e.target.value)}
+                placeholder="O pega URL de imagen (opcional)"
+                className="min-w-[200px] flex-1 rounded-xl border border-border bg-surface-elevated px-3 py-1.5 text-xs text-ink outline-none focus:border-accent"
+              />
+              {nuevoAvatarUrl && (
+                <button
+                  type="button"
+                  onClick={() => setNuevoAvatarUrl('')}
+                  className="text-xs font-semibold text-danger hover:underline"
+                >
+                  Quitar
+                </button>
+              )}
+            </div>
             <label className="sm:col-span-5 inline-flex items-center gap-2 text-xs text-ink-muted">
               <input
                 type="checkbox"
@@ -853,6 +986,7 @@ export default function TacticalMapBoard({
               : { x: Number(token.x), y: Number(token.y) };
           const movible = puedeMoverToken(token);
           const diametroPx = token.tamano === 3 ? 64 : token.tamano === 2 ? 48 : 36;
+          const avatarToken = obtenerAvatarToken(token);
 
           return (
             <div
@@ -880,9 +1014,9 @@ export default function TacticalMapBoard({
                 movible ? ' · Arrastra para mover' : ''
               }`}
             >
-              {token.avatar_url ? (
+              {avatarToken ? (
                 <img
-                  src={token.avatar_url}
+                  src={avatarToken}
                   alt={token.nombre}
                   draggable={false}
                   className="h-full w-full rounded-full object-cover"
@@ -923,15 +1057,25 @@ export default function TacticalMapBoard({
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {tokensVisibles.map((t) => (
+            {tokensVisibles.map((t) => {
+              const avatarToken = obtenerAvatarToken(t);
+              return (
               <div
                 key={t.id}
                 className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-elevated px-2.5 py-1.5 text-xs"
               >
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{ backgroundColor: t.color }}
-                />
+                {avatarToken ? (
+                  <img
+                    src={avatarToken}
+                    alt={t.nombre}
+                    className="h-4 w-4 rounded-full object-cover"
+                  />
+                ) : (
+                  <span
+                    className="h-3 w-3 rounded-full"
+                    style={{ backgroundColor: t.color }}
+                  />
+                )}
                 <span className="font-semibold text-ink">{t.nombre}</span>
                 <span className="text-[10px] text-ink-muted">
                   {ETIQUETAS_TIPO[t.tipo] || t.tipo}
@@ -939,6 +1083,24 @@ export default function TacticalMapBoard({
 
                 {esMaster && (
                   <div className="ml-1 flex items-center gap-1">
+                    {!t.personaje_id && (
+                      <label
+                        title="Subir o cambiar imagen de esta ficha"
+                        className="cursor-pointer rounded p-0.5 text-ink-muted hover:text-accent"
+                      >
+                        {subiendoAvatarToken === t.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                        ) : (
+                          <Camera className="h-3.5 w-3.5" />
+                        )}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
+                          onChange={(e) => handleCambiarAvatarTokenExistente(t, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleVisibilidadToken(t)}
@@ -966,7 +1128,8 @@ export default function TacticalMapBoard({
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

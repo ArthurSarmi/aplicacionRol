@@ -218,11 +218,26 @@ Registro cronológico de decisiones técnicas, pasos ejecutados, incidencias res
 - **Incidencias resueltas y estado al pausar (13/12/2026):**
   - *Seed de tableros demo en `08_mapa_tablero_realtime.sql`:* Se sustituyeron los UUID fijos por `INSERT ... SELECT` dinámico sobre `campanas` (`es_demo = true`) y `personajes`.
   - *Prop `personajesCampana` y controles en `TacticalMapBoard.jsx`:* Se corrigió la prop en `CampaignPage.jsx`, se mantuvieron visibles los controles del Máster tanto en *Preparación* como en *En Partida*, se añadió soporte en memoria para modo Demo (`esDemo`) y accesos directos en el estado vacío del tablero.
-  - **Pendiente al retomar:** Verificar en vivo (`npm.cmd run dev`) la pestaña **Mapa / Tablero** tras los últimos ajustes y continuar con el QA integral y la Fase 6.
+
+### 10. Fichas Estándar (D&D 5e y L5A 4ª Ed.), Avatares VTT, Personajes Independientes y Paleta Unificada
+- **Módulos DAW relacionados:** DWEC, DIW, DWES / Bases de Datos y Despliegue (DAW).
+- **Decisiones técnicas tomadas:**
+  - **Retratos editables y sincronizados en el Tablero (`CharacterSheetPage.jsx` + `TacticalMapBoard.jsx`):** Botón de subida/cambio de retrato (máx. 2 MB) dentro de **Edición libre**; resolución automática de `avatar_url` en fichas de PJs en el tablero y soporte de subida/URL de imagen también para fichas manuales del Máster (enemigos, aliados, marcadores).
+  - **Rediseño completo a Fichas Estándar (`characterStats.js`, `DndStandardSections.jsx`, `L5a4eStandardSections.jsx`, `LevelUpModal.jsx`, `CharacterWizardModal.jsx`, `09_fichas_estandar_demos.sql`):**
+    - **D&D 5e:** 6 salvaciones, 18 habilidades estándar (competencia y pericia `×2`), Percepción Pasiva, Inspiración, PV temporales, Dados de Golpe, Salvaciones contra Muerte, Estados/Condiciones, Aptitud Mágica y espacios de conjuro por nivel (1º–9º), competencias/idiomas y personalidad.
+    - **L5A 4ª Edición:** 8 Rasgos agrupados en los 5 Anillos, Reconocimiento (*Insight*) y Rango, Honor/Gloria/Estatus/Mancha, Puntos de Vacío, NO de Armadura + Reducción, Iniciativa `(Rango + Reflejos)g(Reflejos)`, tabla de 8 Niveles de Heridas por Tierra, catálogo completo de 42 habilidades con filtros, marcación de Escuela, ajuste de rango, tiradas `XgG` (*Roll & Keep* con `d10` explosivos) y Ventajas/Desventajas.
+  - **Personajes independientes sin campaña (`10_personajes_independientes.sql` + `DashboardPage.jsx`):** `campana_id` opcional en `public.personajes`, actualización de RLS y `obtener_personaje_seguro` con `LEFT JOIN`, y botón **Crear personaje** en la sección **Mis personajes** del Dashboard (visible en modo *Preparación*).
+  - **Identidad visual global unificada (`index.html`, `src/styles/index.css`, `CampaignCard.jsx`):** Tipografías únicas (`Cinzel` + `Plus Jakarta Sans`) y paleta de marca fija idéntica en claro y oscuro (**Amatista Astral `#7C3AED`** + **Cian Rúnico `#06B6D4`**), diferenciando los sistemas mediante iconos dedicados.
+  - **Preparación de despliegue y PWA (`vercel.json`, `public/manifest.json`):** Reescritura SPA para evitar `404` en rutas internas y manifiesto PWA instalable.
+- **Verificación:**
+  - [x] Compilación limpia (`vite build`) sin errores tras todos los cambios.
 
 ---
 
-## Próximos hitos planificados (antes de acometer la Fase 6)
-1. **Ideas y mejoras adicionales:** Nuevas funcionalidades propuestas por el autor para enriquecer la experiencia antes del despliegue final.
-2. **Batería de testeo general guiado (QA integral):** Checklist interactivo tarea a tarea cubriendo flujos completos (autenticación con email real, roles dinámicos, manuales, personajes, tiempo real multi-dispositivo y audio).
-3. **Fase 6:** Pulido *responsive*, optimización PWA y despliegue en producción (Vercel + Supabase URL Configuration).
+## Próximos hitos (QA Integral y Despliegue en Producción)
+1. **Ejecutar migraciones pendientes en Supabase SQL Editor:** `09_fichas_estandar_demos.sql` y `10_personajes_independientes.sql`.
+2. **Batería de testeo general guiado (QA integral):**
+   - Registro con confirmación de email real y recuperación de contraseña.
+   - Creación de personaje independiente en Dashboard y personaje dentro de campaña (D&D 5e y L5A 4ª Ed.).
+   - Prueba simultánea con dos cuentas (Máster en PC + Jugador en móvil): iniciativa, tablero táctico Realtime, pistas con sello de lacre y auditoría de dados.
+3. **Despliegue en Vercel (Fase 6):** Conectar rama `main` en Vercel, configurar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, y registrar la URL de producción en **Supabase → Authentication → URL Configuration**.

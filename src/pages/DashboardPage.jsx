@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -15,6 +15,7 @@ import {
 import AppShell from '../components/ui/AppShell';
 import CampaignCard from '../components/campaigns/CampaignCard';
 import MyCharacterCard from '../components/character/MyCharacterCard';
+import CharacterWizardModal from '../components/character/CharacterWizardModal';
 import CreateCampaignModal from '../components/campaigns/CreateCampaignModal';
 import JoinCampaignModal from '../components/campaigns/JoinCampaignModal';
 import { useAuth } from '../context/AuthContext';
@@ -36,6 +37,7 @@ export default function DashboardPage() {
 
   const [modalCrear, setModalCrear] = useState(false);
   const [modalUnirse, setModalUnirse] = useState(false);
+  const [modalCrearPj, setModalCrearPj] = useState(false);
   const [filtroRol, setFiltroRol] = useState('todas'); // 'todas' | 'master' | 'jugador'
   const [misPersonajes, setMisPersonajes] = useState([]);
   const [cargandoPersonajes, setCargandoPersonajes] = useState(true);
@@ -45,35 +47,30 @@ export default function DashboardPage() {
     cerrarCampanaActiva();
   }, [cerrarCampanaActiva]);
 
-  useEffect(() => {
-    let activo = true;
-    async function cargarMisPersonajes() {
-      if (!user?.id) {
-        setMisPersonajes([]);
-        setCargandoPersonajes(false);
-        return;
-      }
-      setCargandoPersonajes(true);
-      const { data, error } = await supabase
-        .from('personajes')
-        .select(
-          'id, campana_id, nombre, sistema_juego, avatar_url, nivel_o_rango, atributos_json, recursos_json, actualizado_en, campanas(titulo)'
-        )
-        .eq('usuario_id', user.id)
-        .order('actualizado_en', { ascending: false });
-
-      if (!activo) return;
-      if (!error && data) {
-        setMisPersonajes(data);
-      }
+  const cargarMisPersonajes = useCallback(async () => {
+    if (!user?.id) {
+      setMisPersonajes([]);
       setCargandoPersonajes(false);
+      return;
     }
+    setCargandoPersonajes(true);
+    const { data, error } = await supabase
+      .from('personajes')
+      .select(
+        'id, campana_id, nombre, sistema_juego, avatar_url, nivel_o_rango, atributos_json, recursos_json, actualizado_en, campanas(titulo)'
+      )
+      .eq('usuario_id', user.id)
+      .order('actualizado_en', { ascending: false });
 
-    cargarMisPersonajes();
-    return () => {
-      activo = false;
-    };
+    if (!error && data) {
+      setMisPersonajes(data);
+    }
+    setCargandoPersonajes(false);
   }, [user?.id]);
+
+  useEffect(() => {
+    cargarMisPersonajes();
+  }, [cargarMisPersonajes]);
 
   const nombreVisible =
     perfil?.nombre_mostrar ||
@@ -164,10 +161,10 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Mis Personajes (Acceso directo a fichas con retrato visual) */}
-        {(cargandoPersonajes || misPersonajes.length > 0) && (
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Mis Personajes (Acceso directo a fichas con retrato visual y creación independiente) */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
               <div className="flex items-center gap-2.5">
                 <Shield className="h-5 w-5 text-accent" />
                 <h2 className="text-xl font-bold">Mis personajes</h2>
@@ -175,25 +172,40 @@ export default function DashboardPage() {
                   {misPersonajes.length}
                 </span>
               </div>
-              <p className="text-xs text-ink-muted">
-                Abre tu ficha directamente sin pasar por la pantalla de campaña.
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Crea personajes independientes o abre tus fichas directamente sin pasar por una campaña.
               </p>
             </div>
 
-            {cargandoPersonajes ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface py-8 text-sm text-ink-muted">
-                <Loader2 className="h-4 w-4 animate-spin text-accent" />
-                Cargando tus personajes...
-              </div>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {misPersonajes.map((pj) => (
-                  <MyCharacterCard key={pj.id} personaje={pj} />
-                ))}
-              </div>
+            {!esModoEnPartida && (
+              <button
+                type="button"
+                onClick={() => setModalCrearPj(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast hover:bg-accent-hover"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Crear personaje
+              </button>
             )}
-          </section>
-        )}
+          </div>
+
+          {cargandoPersonajes ? (
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface py-8 text-sm text-ink-muted">
+              <Loader2 className="h-4 w-4 animate-spin text-accent" />
+              Cargando tus personajes...
+            </div>
+          ) : misPersonajes.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border bg-surface p-6 text-center text-xs text-ink-muted">
+              Todavía no tienes personajes propios. Puedes crear uno independiente ahora mismo desde el botón superior.
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {misPersonajes.map((pj) => (
+                <MyCharacterCard key={pj.id} personaje={pj} />
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Mis Campañas */}
         <section className="space-y-4">
@@ -355,6 +367,12 @@ export default function DashboardPage() {
       <JoinCampaignModal
         abierto={modalUnirse}
         onClose={() => setModalUnirse(false)}
+      />
+      <CharacterWizardModal
+        abierto={modalCrearPj}
+        onClose={() => setModalCrearPj(false)}
+        campana={null}
+        onCreado={cargarMisPersonajes}
       />
     </AppShell>
   );

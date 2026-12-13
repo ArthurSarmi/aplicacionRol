@@ -10,7 +10,7 @@ export default function QuickRollToast({ tirada, onClose }) {
           initial={{ opacity: 0, y: 24, scale: 0.94 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 16, scale: 0.94 }}
-          className={`fixed bottom-20 right-4 z-40 w-[calc(100%-2rem)] max-w-sm rounded-2xl border p-4 shadow-card md:bottom-6 ${
+          className={`fixed bottom-20 left-4 z-50 w-[calc(100%-2rem)] max-w-sm rounded-2xl border p-4 shadow-card md:bottom-6 ${
             tirada.esCritico
               ? 'border-success bg-surface ring-2 ring-success/40'
               : tirada.esPifia
@@ -46,6 +46,8 @@ export default function QuickRollToast({ tirada, onClose }) {
                 ) : (
                   <p className="mt-1 text-[11px] text-ink-muted">
                     Dados: [{(tirada.dados || []).join(', ')}]
+                    {Array.isArray(tirada.guardados) &&
+                      ` · Guardados: [${tirada.guardados.join(', ')}]`}
                     {tirada.modificador !== 0 &&
                       ` ${tirada.modificador > 0 ? '+' : ''}${tirada.modificador}`}
                   </p>

@@ -1,0 +1,10 @@
+{
+  "name": "Rollemaster — Gestión de Partidas de Rol",
+  "short_name": "Rollemaster",
+  "description": "Plataforma web de gestión de partidas de rol, fichas estándar y tablero táctico en tiempo real para D&D 5e y L5A 4ª Edición.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#0E1017",
+  "theme_color": "#7C3AED",
+  "lang": "es"
+}

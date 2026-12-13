@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUpCircle,
+  Camera,
   Check,
   Crown,
   Dices,
@@ -27,15 +28,18 @@ import AbilityFlipCard from '../components/character/AbilityFlipCard';
 import InventorySection from '../components/character/InventorySection';
 import LevelUpModal from '../components/character/LevelUpModal';
 import QuickRollToast from '../components/character/QuickRollToast';
+import DndStandardSections from '../components/character/DndStandardSections';
+import L5a4eStandardSections from '../components/character/L5a4eStandardSections';
 import FloatingDiceRoller from '../components/dice/FloatingDiceRoller';
 import { supabase } from '../lib/supabaseClient';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useManuals } from '../context/ManualsContext';
 import { useCharacterStats } from '../hooks/useCharacterStats';
 import {
-  ANILLOS_L5R_META,
   ATRIBUTOS_DND,
   formatearModificador,
+  lanzarDadosL5a4e,
   lanzarDadosL5r,
 } from '../lib/characterStats';
 import { evaluarTiradaRapida } from '../lib/manualsUtils';
@@ -43,6 +47,7 @@ import { evaluarTiradaRapida } from '../lib/manualsUtils';
 export default function CharacterSheetPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { fijarSistemaCampana, esModoEnPartida } = useTheme();
   const { entradas } = useManuals();
 
@@ -50,7 +55,9 @@ export default function CharacterSheetPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [subiendoRetrato, setSubiendoRetrato] = useState(false);
   const [ultimoGuardado, setUltimoGuardado] = useState('');
+  const retratoInputRef = useRef(null);
 
   // Controles de interacción
   const [rolDemoSimulado, setRolDemoSimulado] = useState('jugador');
@@ -141,12 +148,61 @@ export default function CharacterSheetPage() {
     [personaje, puedeEditar, esDemo]
   );
 
+  const handleCambiarRetrato = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !personaje || !puedeEditar) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError('El retrato no puede superar los 2 MB.');
+      return;
+    }
+
+    setError('');
+    if (esDemo) {
+      await actualizarPersonaje({ avatar_url: URL.createObjectURL(file) });
+      return;
+    }
+
+    if (!supabase || !user?.id) return;
+    setSubiendoRetrato(true);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+      const ruta = `${user.id}/personaje-${personaje.id}-${Date.now()}.${ext}`;
+      const { error: errUp } = await supabase.storage
+        .from('avatares')
+        .upload(ruta, file, { upsert: true });
+
+      if (errUp) throw errUp;
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('avatares').getPublicUrl(ruta);
+
+      await actualizarPersonaje({ avatar_url: publicUrl });
+    } catch (err) {
+      setError(err?.message || 'No se pudo subir el retrato del personaje.');
+    } finally {
+      setSubiendoRetrato(false);
+    }
+  };
+
   const dispararTiradaFormula = (etiqueta, formula) => {
     const res = evaluarTiradaRapida(formula);
     if (!res.ok) return;
     setTiradaActual({
       id: Date.now(),
       tipo: 'dnd5e',
+      etiqueta,
+      ...res,
+    });
+  };
+
+  const dispararTiradaL5a4e = (etiqueta, tirar, guardar, modificador = 0) => {
+    const res = lanzarDadosL5a4e(tirar, guardar, 10, modificador);
+    setTiradaActual({
+      id: Date.now(),
+      tipo: 'l5a4e',
       etiqueta,
       ...res,
     });
@@ -190,7 +246,10 @@ export default function CharacterSheetPage() {
       .eq('id', personaje.id);
 
     if (!errDel) {
-      navigate(`/campana/${personaje.campana_id}`, { replace: true });
+      navigate(
+        personaje.campana_id ? `/campana/${personaje.campana_id}` : '/dashboard',
+        { replace: true }
+      );
     }
   };
 
@@ -279,11 +338,15 @@ export default function CharacterSheetPage() {
         {/* Barra superior de navegación y controles de ficha */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
-            to={`/campana/${personaje.campana_id}`}
+            to={
+              personaje.campana_id
+                ? `/campana/${personaje.campana_id}`
+                : '/dashboard'
+            }
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-accent"
           >
             <ArrowLeft className="h-4 w-4" />
-            Volver a la campaña
+            {personaje.campana_id ? 'Volver a la campaña' : 'Volver al Dashboard'}
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -400,6 +463,32 @@ export default function CharacterSheetPage() {
                     <AlertTriangle className="h-4 w-4" />
                   </span>
                 )}
+
+                {edicionLibre && puedeEditar && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={subiendoRetrato}
+                      onClick={() => retratoInputRef.current?.click()}
+                      title="Cambiar retrato (máx. 2 MB)"
+                      aria-label="Cambiar retrato del personaje"
+                      className="absolute -bottom-1.5 -right-1.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-surface bg-accent text-accent-contrast shadow-md transition-transform hover:scale-105 hover:bg-accent-hover disabled:opacity-60"
+                    >
+                      {subiendoRetrato ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                    <input
+                      ref={retratoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      onChange={handleCambiarRetrato}
+                      className="hidden"
+                    />
+                  </>
+                )}
               </div>
 
               <div>
@@ -412,11 +501,11 @@ export default function CharacterSheetPage() {
                     )}
                     {esDnd
                       ? `Nivel ${personaje.nivel_o_rango}`
-                      : `Rango ${personaje.nivel_o_rango}`}
+                      : `Rango Rec. ${stats.rangoReconocimiento}`}
                   </span>
                   {stats.alertaCritica && (
                     <span className="rounded-full bg-danger/15 px-2.5 py-0.5 text-[11px] font-bold text-danger">
-                      {esDnd ? '¡Salud crítica!' : '¡Fatiga / Confusión crítica!'}
+                      {esDnd ? '¡Salud crítica!' : `¡${stats.nivelHeridaActual.nombre} (+${stats.penalizacionHeridas})!`}
                     </span>
                   )}
                 </div>
@@ -488,26 +577,39 @@ export default function CharacterSheetPage() {
               <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                 <div className="rounded-xl border border-accent/60 bg-accent/10 px-3.5 py-2.5 text-center">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-accent">
-                    Defensa Fís.
+                    NO Armadura
                   </p>
                   <p className="font-display text-2xl font-bold text-ink">
-                    {stats.defensaFisica}
+                    {stats.noArmaduraTotal}
+                  </p>
+                  <p className="text-[10px] text-ink-muted">
+                    Reducción {stats.reduccionArmadura}
                   </p>
                 </div>
                 <div className="rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-center">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                    Concentración
+                    Iniciativa
                   </p>
-                  <p className="font-display text-2xl font-bold text-ink">
-                    {stats.concentracion}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispararTiradaL5a4e(
+                        'Iniciativa',
+                        stats.iniciativaTirar,
+                        stats.iniciativaGuardar
+                      )
+                    }
+                    className="font-display text-2xl font-bold text-accent hover:underline"
+                  >
+                    {stats.iniciativaTirar}g{stats.iniciativaGuardar}
+                  </button>
                 </div>
                 <div className="rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-center">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                    Vigilancia
+                    Reconocimiento
                   </p>
                   <p className="font-display text-2xl font-bold text-ink">
-                    {stats.vigilancia}
+                    {stats.reconocimiento}
                   </p>
                 </div>
                 <div className="hidden rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5 text-center sm:block">
@@ -515,7 +617,7 @@ export default function CharacterSheetPage() {
                     Honor / Gloria
                   </p>
                   <p className="font-display text-lg font-bold text-secondary">
-                    {atributos.honor ?? 45} / {atributos.gloria ?? 40}
+                    {Number(stats.honor).toFixed(1)} / {Number(stats.gloria).toFixed(1)}
                   </p>
                 </div>
               </div>
@@ -615,12 +717,12 @@ export default function CharacterSheetPage() {
                 <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated p-3.5">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                      Fatiga / Aguante
+                      Heridas ({stats.nivelHeridaActual.nombre})
                     </p>
                     <p className="font-display text-xl font-bold text-ink">
-                      {stats.fatigaActual}{' '}
+                      {stats.heridasActuales}{' '}
                       <span className="text-sm font-normal text-ink-muted">
-                        / {stats.aguanteMax}
+                        / {stats.heridasMax} (+{stats.penalizacionHeridas})
                       </span>
                     </p>
                   </div>
@@ -628,14 +730,14 @@ export default function CharacterSheetPage() {
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => ajustarRecurso('fatiga_actual', -1, 0, 50)}
+                        onClick={() => ajustarRecurso('heridas_actuales', -1, 0, stats.heridasMax)}
                         className="h-8 w-8 rounded-lg border border-border bg-surface font-bold hover:border-success"
                       >
                         -
                       </button>
                       <button
                         type="button"
-                        onClick={() => ajustarRecurso('fatiga_actual', 1, 0, 50)}
+                        onClick={() => ajustarRecurso('heridas_actuales', 1, 0, stats.heridasMax)}
                         className="h-8 w-8 rounded-lg border border-border bg-surface font-bold hover:border-danger"
                       >
                         +
@@ -647,37 +749,15 @@ export default function CharacterSheetPage() {
                 <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated p-3.5">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                      Confusión / Compostura
+                      Ritmo de Curación
                     </p>
                     <p className="font-display text-xl font-bold text-ink">
-                      {stats.confusionActual}{' '}
-                      <span className="text-sm font-normal text-ink-muted">
-                        / {stats.composturaMax}
+                      {stats.ritmoCuracion}{' '}
+                      <span className="text-xs font-normal text-ink-muted">
+                        / día
                       </span>
                     </p>
                   </div>
-                  {puedeEditar && (
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          ajustarRecurso('confusion_actual', -1, 0, 50)
-                        }
-                        className="h-8 w-8 rounded-lg border border-border bg-surface font-bold hover:border-success"
-                      >
-                        -
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          ajustarRecurso('confusion_actual', 1, 0, 50)
-                        }
-                        className="h-8 w-8 rounded-lg border border-border bg-surface font-bold hover:border-danger"
-                      >
-                        +
-                      </button>
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated p-3.5">
@@ -686,9 +766,9 @@ export default function CharacterSheetPage() {
                       Puntos de Vacío
                     </p>
                     <p className="font-display text-xl font-bold text-accent">
-                      {recursos.puntos_vacio_actual ?? stats.anillos.vacio}{' '}
+                      {stats.vacioActual}{' '}
                       <span className="text-sm font-normal text-ink-muted">
-                        / {stats.anillos.vacio}
+                        / {stats.vacioMax}
                       </span>
                     </p>
                   </div>
@@ -698,10 +778,10 @@ export default function CharacterSheetPage() {
                         type="button"
                         onClick={() =>
                           ajustarRecurso(
-                            'puntos_vacio_actual',
+                            'vacio_actual',
                             -1,
                             0,
-                            stats.anillos.vacio
+                            stats.vacioMax
                           )
                         }
                         className="h-8 w-8 rounded-lg border border-border bg-surface font-bold"
@@ -712,10 +792,10 @@ export default function CharacterSheetPage() {
                         type="button"
                         onClick={() =>
                           ajustarRecurso(
-                            'puntos_vacio_actual',
+                            'vacio_actual',
                             1,
                             0,
-                            stats.anillos.vacio
+                            stats.vacioMax
                           )
                         }
                         className="h-8 w-8 rounded-lg border border-border bg-surface font-bold"
@@ -775,20 +855,16 @@ export default function CharacterSheetPage() {
                         key={arma.id}
                         type="button"
                         onClick={() =>
-                          dispararTiradaL5r(
-                            `Ataque · ${arma.nombre} (${anilloFocoL5r.toUpperCase()})`,
-                            stats.anillos[anilloFocoL5r] ?? 2,
-                            Number(
-                              atributos.habilidades_rango?.[
-                                'Artes Marciales (Cuerpo a cuerpo)'
-                              ] ?? 1
-                            )
+                          dispararTiradaL5a4e(
+                            `Daño · ${arma.nombre}`,
+                            arma.danoTirar,
+                            arma.danoGuardar
                           )
                         }
                         className="inline-flex items-center gap-2 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast hover:bg-accent-hover"
                       >
                         <Swords className="h-3.5 w-3.5" />
-                        {arma.nombre} · Daño {arma.danoBase} / Let. {arma.letalidad}
+                        {arma.nombre} · Daño {arma.formulaDano}
                       </button>
                     ))}
               </div>
@@ -796,121 +872,72 @@ export default function CharacterSheetPage() {
           )}
         </motion.section>
 
-        {/* BLOQUE DE CARACTERÍSTICAS (D&D) O 5 ANILLOS ELEMENTALES (L5R) */}
+        {/* BLOQUE DE CARACTERÍSTICAS (D&D) O 5 ANILLOS Y RASGOS (L5A 4ª ED.) */}
         {esDnd ? (
-          <section className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-            {ATRIBUTOS_DND.map((atr) => {
-              const valor = atributos[atr.id] ?? 10;
-              const mod = stats.modificadores[atr.id];
+          <>
+            <section className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+              {ATRIBUTOS_DND.map((atr) => {
+                const valor = atributos[atr.id] ?? 10;
+                const mod = stats.modificadores[atr.id];
 
-              return (
-                <div
-                  key={atr.id}
-                  className="rounded-2xl border border-border bg-surface p-3.5 text-center shadow-card"
-                >
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                    {atr.id}
-                  </p>
-                  {edicionLibre ? (
-                    <input
-                      type="number"
-                      min={1}
-                      max={30}
-                      value={valor}
-                      onChange={(e) => cambiarAtributoDnd(atr.id, e.target.value)}
-                      className="mt-1 w-14 rounded-lg border border-accent bg-surface-elevated py-1 text-center font-display text-lg font-bold text-ink"
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        dispararTiradaFormula(
-                          `Prueba de ${atr.nombre}`,
-                          `1d20${formatearModificador(mod)}`
-                        )
-                      }
-                      className="mt-1 block w-full font-display text-2xl font-bold text-accent hover:underline"
-                    >
-                      {formatearModificador(mod)}
-                    </button>
-                  )}
-                  <p className="mt-1 text-xs font-medium text-ink-muted">
-                    Base {valor}
-                  </p>
-                </div>
-              );
-            })}
-          </section>
-        ) : (
-          <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-bold text-ink">
-                  Widget de los 5 Anillos Elementales
-                </h2>
-                <p className="text-xs text-ink-muted">
-                  Toca un Anillo para seleccionarlo como enfoque activo o lanzar
-                  una prueba de Anillo.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  dispararTiradaL5r(
-                    `Prueba de ${anilloFocoL5r.toUpperCase()}`,
-                    stats.anillos[anilloFocoL5r] ?? 2,
-                    1
-                  )
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-accent-contrast hover:bg-accent-hover"
-              >
-                <Dices className="h-4 w-4" />
-                Tirar {anilloFocoL5r.toUpperCase()} ({stats.anillos[anilloFocoL5r]}d)
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-              {ANILLOS_L5R_META.map((anillo) => {
-                const activo = anilloFocoL5r === anillo.id;
-                const val = stats.anillos[anillo.id];
                 return (
                   <div
-                    key={anillo.id}
-                    onClick={() => setAnilloFocoL5r(anillo.id)}
-                    className={`cursor-pointer rounded-2xl border p-3.5 text-center transition-colors ${
-                      activo
-                        ? 'border-accent bg-accent/15'
-                        : 'border-border bg-surface-elevated hover:border-accent/60'
-                    }`}
+                    key={atr.id}
+                    className="rounded-2xl border border-border bg-surface p-3.5 text-center shadow-card"
                   >
-                    <p className="font-display text-sm font-bold text-ink">
-                      {anillo.nombre}
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                      {atr.id}
                     </p>
                     {edicionLibre ? (
                       <input
                         type="number"
                         min={1}
-                        max={5}
-                        value={val}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) =>
-                          cambiarAnilloL5r(anillo.id, e.target.value)
-                        }
-                        className="mt-1.5 w-14 rounded-lg border border-accent bg-surface py-1 text-center font-display text-lg font-bold text-accent"
+                        max={30}
+                        value={valor}
+                        onChange={(e) => cambiarAtributoDnd(atr.id, e.target.value)}
+                        className="mt-1 w-14 rounded-lg border border-accent bg-surface-elevated py-1 text-center font-display text-lg font-bold text-ink"
                       />
                     ) : (
-                      <p className="mt-1 font-display text-3xl font-bold text-accent">
-                        {val}
-                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          dispararTiradaFormula(
+                            `Prueba de ${atr.nombre}`,
+                            `1d20${formatearModificador(mod)}`
+                          )
+                        }
+                        className="mt-1 block w-full font-display text-2xl font-bold text-accent hover:underline"
+                      >
+                        {formatearModificador(mod)}
+                      </button>
                     )}
-                    <p className="mt-1 text-[10px] text-ink-muted">
-                      {anillo.enfoque}
+                    <p className="mt-1 text-xs font-medium text-ink-muted">
+                      Base {valor}
                     </p>
                   </div>
                 );
               })}
-            </div>
-          </section>
+            </section>
+
+            <DndStandardSections
+              personaje={personaje}
+              stats={stats}
+              puedeEditar={puedeEditar}
+              edicionLibre={edicionLibre}
+              onActualizar={actualizarPersonaje}
+              onAjustarRecurso={ajustarRecurso}
+              onTirarFormula={dispararTiradaFormula}
+            />
+          </>
+        ) : (
+          <L5a4eStandardSections
+            personaje={personaje}
+            stats={stats}
+            puedeEditar={puedeEditar}
+            edicionLibre={edicionLibre}
+            onActualizar={actualizarPersonaje}
+            onTirar4e={dispararTiradaL5a4e}
+          />
         )}
 
         {/* CARTAS DESPLEGABLES 3D: CONJUROS, HABILIDADES Y TÉCNICAS */}

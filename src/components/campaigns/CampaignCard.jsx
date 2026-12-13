@@ -35,9 +35,9 @@ export default function CampaignCard({ campana, esDemo = false, mostrarCodigo = 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated px-2.5 py-1 text-[11px] font-semibold text-ink">
             {campana.sistema_juego === 'dnd5e' ? (
-              <Swords className="h-3.5 w-3.5 text-accent" />
+              <Swords className="h-3.5 w-3.5 text-amber-500" />
             ) : (
-              <Flame className="h-3.5 w-3.5 text-accent" />
+              <Flame className="h-3.5 w-3.5 text-rose-500" />
             )}
             {info.nombreCorto}
           </span>

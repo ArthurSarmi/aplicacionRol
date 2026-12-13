@@ -43,7 +43,12 @@ export default function CharacterWizardModal({
   const navigate = useNavigate();
   const fileRef = useRef(null);
 
-  const sistema = campana?.sistema_juego === 'l5r' ? 'l5r' : 'dnd5e';
+  const [sistemaManual, setSistemaManual] = useState('dnd5e');
+  const sistema = campana?.sistema_juego
+    ? campana.sistema_juego === 'l5r'
+      ? 'l5r'
+      : 'dnd5e'
+    : sistemaManual;
 
   const [paso, setPaso] = useState(0);
   const [nombre, setNombre] = useState('');
@@ -185,7 +190,7 @@ export default function CharacterWizardModal({
   };
 
   const handleCrear = async () => {
-    if (!supabase || !user?.id || !campana?.id) return;
+    if (!supabase || !user?.id) return;
     setError('');
     setCreando(true);
 
@@ -238,10 +243,13 @@ export default function CharacterWizardModal({
           });
         });
 
+      const dadoGolpeClase =
+        claseSeleccionada?.datos_mecanicos_json?.dado_golpe || 'd10';
+
       const payload =
         sistema === 'dnd5e'
           ? {
-              campana_id: campana.id,
+              campana_id: campana?.id || null,
               usuario_id: user.id,
               nombre: nombre.trim(),
               sistema_juego: 'dnd5e',
@@ -250,28 +258,62 @@ export default function CharacterWizardModal({
               atributos_json: {
                 raza: razaSeleccionada?.titulo || 'Humano',
                 clase: claseSeleccionada?.titulo || 'Guerrero',
-                dado_golpe:
-                  claseSeleccionada?.datos_mecanicos_json?.dado_golpe || 'd10',
+                subclase: '',
+                trasfondo: '',
+                alineamiento: 'Neutral',
+                experiencia: 0,
+                dado_golpe: dadoGolpeClase,
                 velocidad:
                   razaSeleccionada?.datos_mecanicos_json?.velocidad || 30,
+                aptitud_magica: 'INT',
+                salvaciones: {
+                  FUE: false,
+                  DES: false,
+                  CON: false,
+                  INT: false,
+                  SAB: false,
+                  CAR: false,
+                },
+                habilidades_competencias: {
+                  atletismo: 'competente',
+                  percepcion: 'competente',
+                },
+                competencias_idiomas: 'Común',
+                personalidad: {
+                  rasgos: '',
+                  ideales: '',
+                  vinculos: '',
+                  defectos: '',
+                },
                 ...statsDnd,
               },
               recursos_json: {
                 pv_actual: pvBaseDnd,
                 pv_max: pvBaseDnd,
+                pv_temporal: 0,
+                inspiracion: false,
+                dados_golpe_tipo: dadoGolpeClase,
+                dados_golpe_actual: 1,
+                dados_golpe_max: 1,
+                muerte_exitos: 0,
+                muerte_fallos: 0,
+                estados: [],
+                espacios_conjuro: {
+                  1: { actual: 2, max: 2 },
+                },
                 espacios_conjuro_actual: 2,
                 espacios_conjuro_max: 2,
               },
               habilidades_json: habilidadesIniciales,
               inventario_json: {
-                monedas: { PO: 15, PP: 0, PC: 0 },
+                monedas: { PP: 0, PO: 15, PE: 0, PL: 0, PC: 0 },
                 objetos: objetosIniciales,
               },
               historia_publica: historiaPublica.trim() || null,
               historia_secreta: historiaSecreta.trim() || null,
             }
           : {
-              campana_id: campana.id,
+              campana_id: campana?.id || null,
               usuario_id: user.id,
               nombre: nombre.trim(),
               sistema_juego: 'l5r',
@@ -281,25 +323,59 @@ export default function CharacterWizardModal({
                 clan: clanSeleccionado?.titulo || 'Clan del León',
                 familia: familiaTexto.trim() || 'Familia Principal',
                 escuela: escuelaSeleccionada?.titulo || 'Escuela Bushi Akodo',
-                anillos: anillosL5r,
-                honor:
-                  escuelaSeleccionada?.datos_mecanicos_json?.honor_inicial || 45,
-                gloria:
-                  clanSeleccionado?.datos_mecanicos_json?.gloria_inicial || 40,
-                estatus:
-                  clanSeleccionado?.datos_mecanicos_json?.estatus_inicial || 35,
-                px_disponibles: 12,
-                habilidades_rango: {
-                  'Artes Marciales (Cuerpo a cuerpo)': 1,
-                  Cortesía: 1,
-                  Meditación: 1,
+                rasgos: {
+                  resistencia: anillosL5r.tierra,
+                  voluntad: anillosL5r.tierra,
+                  fuerza: anillosL5r.agua,
+                  percepcion: anillosL5r.agua,
+                  agilidad: anillosL5r.fuego,
+                  inteligencia: anillosL5r.fuego,
+                  reflejos: anillosL5r.aire,
+                  consciencia: anillosL5r.aire,
+                  vacio: anillosL5r.vacio,
                 },
+                anillos: anillosL5r,
+                honor: 4.5,
+                gloria: 1.0,
+                estatus: 1.0,
+                mancha: 0.0,
+                px_disponibles: 12,
+                px_totales: 40,
+                habilidades_lista: [
+                  {
+                    id: 'hab-kenjutsu',
+                    nombre: 'Kenjutsu',
+                    rango: 1,
+                    rasgo: 'agilidad',
+                    es_escuela: true,
+                    enfasis: 'Katana',
+                  },
+                  {
+                    id: 'hab-etiqueta',
+                    nombre: 'Etiqueta',
+                    rango: 1,
+                    rasgo: 'consciencia',
+                    es_escuela: true,
+                    enfasis: 'Cortesía',
+                  },
+                  {
+                    id: 'hab-meditacion',
+                    nombre: 'Meditación',
+                    rango: 1,
+                    rasgo: 'vacio',
+                    es_escuela: false,
+                    enfasis: '',
+                  },
+                ],
+                ventajas_desventajas: [],
               },
               recursos_json: {
+                heridas_actuales: 0,
+                vacio_actual: anillosL5r.vacio,
                 fatiga_actual: 0,
-                aguante_max: aguanteL5r,
+                aguante_max: anillosL5r.tierra * 19,
                 confusion_actual: 0,
-                compostura_max: composturaL5r,
+                compostura_max: anillosL5r.tierra * 5,
                 puntos_vacio_actual: anillosL5r.vacio,
                 puntos_vacio_max: anillosL5r.vacio,
               },
@@ -363,24 +439,53 @@ export default function CharacterWizardModal({
         {/* PASO 1: IDENTIDAD */}
         {paso === 0 && (
           <div className="space-y-4">
-            <div className="flex items-center gap-3 rounded-xl border border-border bg-surface-elevated p-3.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-contrast">
-                {sistema === 'dnd5e' ? (
-                  <Swords className="h-5 w-5" />
-                ) : (
-                  <Flame className="h-5 w-5" />
-                )}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated p-3.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent text-accent-contrast">
+                  {sistema === 'dnd5e' ? (
+                    <Swords className="h-5 w-5" />
+                  ) : (
+                    <Flame className="h-5 w-5" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                    {campana?.id ? 'Sistema de la campaña' : 'Elige el sistema de juego'}
+                  </p>
+                  <p className="font-display text-sm font-bold text-ink">
+                    {sistema === 'dnd5e'
+                      ? 'Dungeons & Dragons 5ª Edición'
+                      : 'La Leyenda de los 5 Anillos (4ª Ed.)'}
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                  Sistema de la campaña
-                </p>
-                <p className="font-display text-sm font-bold text-ink">
-                  {sistema === 'dnd5e'
-                    ? 'Dungeons & Dragons 5ª Edición'
-                    : 'La Leyenda de los 5 Anillos (L5R)'}
-                </p>
-              </div>
+
+              {!campana?.id && (
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSistemaManual('dnd5e')}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                      sistema === 'dnd5e'
+                        ? 'bg-accent text-accent-contrast'
+                        : 'border border-border bg-surface text-ink-muted'
+                    }`}
+                  >
+                    D&D 5e
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSistemaManual('l5r')}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                      sistema === 'l5r'
+                        ? 'bg-accent text-accent-contrast'
+                        : 'border border-border bg-surface text-ink-muted'
+                    }`}
+                  >
+                    L5A 4ª Ed.
+                  </button>
+                </div>
+              )}
             </div>
 
             <div>
