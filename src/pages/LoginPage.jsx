@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Github,
   Loader2,
   Lock,
   Mail,
@@ -14,7 +13,7 @@ import AuthLayout from '../components/ui/AuthLayout';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
-  const { iniciarSesion, iniciarSesionOAuth } = useAuth();
+  const { iniciarSesion } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -24,7 +23,6 @@ export default function LoginPage() {
   const [mostrarPassword, setMostrarPassword] = useState(false);
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [cargandoOAuth, setCargandoOAuth] = useState(false);
 
   const correoVerificado = searchParams.get('verificado') === '1';
   const claveActualizada = searchParams.get('claveActualizada') === '1';
@@ -49,16 +47,6 @@ export default function LoginPage() {
     }
 
     navigate(destino, { replace: true });
-  };
-
-  const handleGitHub = async () => {
-    setError('');
-    setCargandoOAuth(true);
-    const resultado = await iniciarSesionOAuth('github');
-    if (!resultado.ok) {
-      setError(resultado.error);
-      setCargandoOAuth(false);
-    }
   };
 
   return (
@@ -168,26 +156,6 @@ export default function LoginPage() {
           {enviando ? 'Entrando...' : 'Iniciar sesión'}
         </button>
       </form>
-
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-xs text-ink-muted">o continúa con</span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
-
-      <button
-        type="button"
-        onClick={handleGitHub}
-        disabled={cargandoOAuth}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface-elevated px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-accent disabled:opacity-60"
-      >
-        {cargandoOAuth ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Github className="h-4 w-4" />
-        )}
-        Acceder con GitHub
-      </button>
 
       <p className="mt-6 text-center text-sm text-ink-muted">
         ¿Aún no tienes cuenta?{' '}
